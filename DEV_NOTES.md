@@ -148,3 +148,11 @@ Source 復原為 320 × 160，送出預覽 pending。使用者關閉並重開真
 自動測試與實機證據分開。T012 的回應遺失採客戶端刻意捨棄回應的模擬方式，未在真實 Figma 製造網路封包遺失；同 ID 去重、實際副本建立及回讀均已驗證。T010 的攻擊訊息為驗收助手送出的測試輸入，目標為實際本機 Server。
 
 最終重新執行 `npm run typecheck && npm test`，exit 0；TypeScript 型別檢查、建置及自動測試均通過，四項測試共 4/4、0 失敗。正式 Codex 與 SDK 實機助手皆已正常結束。v0.1.0 開發及驗收完成，未初始化 Git 或發布版本，待使用者按 HANDOFF.md 的 Commit 建議自行提交。
+
+## v0.1.0 Git 基線與 v0.2.0 開發起點
+
+- 使用者已自行把已驗收的 v0.1.0 全部 30 個追蹤檔合成一個 commit 推送個人 GitHub Repo；確認 git status main 與 origin/main 同步，commit ae3d43d。
+- 使用者選擇保留已推送的歷史。實際 git ls-remote 確認 main 指向該 commit，沒有 v0.1.0 標籤；執行 git tag -a v0.1.0 與 git push origin refs/tags/v0.1.0 成功；建立並切換 feat/v0.2.0，本機分支尚未推送。
+- 新增 V0.2.0.md 與 src/shared/card.ts（Card Zod 契約草稿）。曾開始接入工具註冊，但為避免半完成工具暴露而撤回本輪對既有 protocol 與 server 入口的暫時變動。
+- npm run typecheck、npm run build 實際通過；既有 runtime 仍是 v0.1.0。未執行本輪完整自動測試，v0.2.0 功能尚未接通亦未實機驗證。
+- 使用者要求先整理交接，明日從另一台電腦繼續；後續步驟及跨電腦 clone 指令見 HANDOFF.md。本輪草稿和文件按功能拆分提交至開發分支。

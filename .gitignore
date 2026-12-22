@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.npm-cache/
+plugin-id.txt
+.DS_Store
+*.zip
+
+# Figma 自動生成的本機開發外掛（含核發 ID）
+/Eden Figma MP/

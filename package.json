@@ -1,0 +1,29 @@
+{
+  "name": "eden-figma-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "pair": "node dist/server/pair.js",
+    "test:live": "node scripts/live-test.mjs",
+    "plugin:install": "node scripts/install-plugin.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.26.0",
+    "ws": "8.20.1",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "1.143.0",
+    "@types/node": "22.19.21",
+    "@types/ws": "8.18.1",
+    "esbuild": "0.23.0",
+    "typescript": "5.5.4"
+  }
+}

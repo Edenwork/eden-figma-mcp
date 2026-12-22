@@ -1,0 +1,150 @@
+# 開發與測試筆記
+
+以下為常見問題的排查方式；實際執行紀錄見後段。
+
+| 現象 | 優先檢查 |
+|---|---|
+| Codex 看不到工具 | 確認本機模式、設定作用範圍、入口絕對路徑、建置輸出與 stdio 日誌 |
+| 外掛連線失敗 | 呼叫 get_status，再檢查連接埠、manifest、CSP 和外掛 console |
+| 畫面看來相同但驗收失敗 | 檢查 layoutMode、間距及子層座標，確認回讀實際節點 |
+| 回應遺失 | 先查 operationId 並檢查畫布，不重送寫入 |
+
+## 每次測試追加一筆
+
+- 日期、分支／版本、macOS、Figma、Codex、Node 版本
+- 層級（單元、模擬整合、實機）與案例 ID
+- 前置條件、命令或手動步驟
+- 預期結果、實際觀察、證據位置
+- 狀態（通過、失敗、受阻、未測）
+- 根因、修正、重測結果、下一步
+
+配對碼、真實檔名及公司畫面不放進紀錄。
+
+## 2026-12-22 · v0.1.0 本機開發
+
+環境 macOS 15.7.7 (24G720)、arm64、Node 20.20.2、npm 10.8.2、pnpm 11.25.0、Codex CLI 0.146.1、Figma Desktop 安裝版本 126.12.8、Git 2.39.5。專案初始無 .git。
+
+| 命令／層級 | 實際結果 | 狀態 |
+|---|---|---|
+| npm install | 103 套件、產生 package-lock.json | 通過 |
+| npm ci --cache /tmp/eden-figma-npm-cache --offline --no-audit --no-fund | 乾淨重裝 103 套件 | 通過 |
+| npm run typecheck | TypeScript 嚴格型別檢查 | 通過 |
+| npm run build | Node server、pair helper、plugin main／UI、未填 ID manifest | 通過（建置） |
+| npm test（沙箱內） | 本機 listen EPERM | 受阻 |
+| npm test（授權本機回環網路） | MCP SDK stdio、真實 loopback WebSocket 與畫布替身 | 通過（3/3，0 失敗），見 tests/ |
+| Figma Desktop T001–T012 | 尚未建立 Figma 開發外掛 ID、未實際載入及配對 | 未驗證 |
+
+開發期間第一次整合測試配對助手讀取不到配對檔，因 SDK 子程序環境可能與一般終端 TMPDIR 不一致。改用固定 /tmp 路徑、UID 專屬檔名與 0600 權限，重測通過。初次 npm registry 查詢受限於 DNS，授權網路後安裝成功。
+
+模擬涵蓋四工具列舉、未配對請求、錯誤配對、有效配對、摘要、預覽狀態、查詢、模擬遺失回應後 5 秒逾時並查回已套用狀態、拒絕未宣告核准欄位、斷線，以及 CanvasSession 替身的確認、回讀、去重、原稿比對、取消、逾期、改選、來源異動和目標占用。替身無法再現 Figma 排版引擎、manifest/CSP、實際圖層屬性、視覺結果或真實 Codex 工作階段。T012 遺失成功回應的實機行為仍未驗證。
+
+下一步依 README 取得開發外掛 ID、在專案 Codex 工作階段啟用 MCP、執行 T001–T012。請使用虛構 Source，避免記錄配對碼。
+
+## 2026-12-22 · Figma 開發外掛安裝與配對
+
+- 找到使用者建立的開發外掛資料夾，取得 Figma 核發的 ID，寫入排除 Git 的 plugin-id.txt。
+- npm run typecheck、npm run build 通過；node scripts/install-plugin.mjs 已成功更新登錄 manifest，原始 manifest 保留備份。
+- npm run test:live（本機回環網路授權）已實際透過 SDK stdio 啟動，工具列舉四個，listener=true、paired=false。Figma UI 尚待使用者操作。
+- T001 的 Codex 工作階段仍待測。實際外掛載入、CSP、配對及畫布驗收待記錄。
+
+## 2026-12-22 · Manifest 實機載入修正
+
+Figma Desktop 實際回報 devAllowedDomains 中 ws://127.0.0.1:38471 為無效 URL。調整 manifest 及外掛 endpoint 為 ws://localhost:38471，Server 仍綁定 IPv4 回環位址，Host 明確允許 localhost:38471 與 127.0.0.1:38471。npm run typecheck、npm run build、npm run plugin:install 及 npm test（3/3）重測通過；SDK 實機助手已重啟。Figma manifest 重新載入與 CSP 仍待實機確認。
+
+## 2026-12-22 · 真實 Figma 配對與首次畫布訊息
+
+- 修正 localhost 後，使用者於 Figma Desktop 顯示已連線；SDK 驗收助手 get_status 實際回傳 listener=true、paired=true、pluginVersion=0.1.0。確認 manifest 載入與本機 WebSocket 配對成功。
+- 首次 get_selection 逾時（TIMEOUT）。針對 Figma iframe 訊息來源與受限 JavaScript sandbox，停用 Zod 動態 validator、允許 Figma host 的 parent/top/null 來源，並新增畫布握手狀態；已重新建置與安裝。
+- 新增 IPC 測試，在停用動態程式碼的 VM 中執行建置後 main，驗證握手與無選取回應，1/1 通過。
+- 使用者重新配對後，get_status 再次回傳 paired=true，get_selection 回傳 INVALID_SELECTION 與「請單選一個 Frame。」。這是實際 Figma Desktop ↔ SDK MCP 讀取通道的回應，無選取拒絕情境已驗證。T002 的來源摘要與 T003 的多選、矩形、有效 Frame 尚待實機測試。
+
+## 2026-12-22 · 真實 Figma Auto Layout 副本
+
+- 使用者建立虛構 Source Frame。實際 get_selection 回傳 320 × 160、#FFFFFF、opacity=1、兩個直接子層。T004 通過。
+- 初次預覽因子層幾何不符回傳 UNSUPPORTED_LAYOUT，使用者調整後重新選取。
+- request_vertical_copy 實際回傳 pending，預覽尺寸 320 × 160、間距及內距 16。確認前 get_operation 兩次回傳 pending；等待使用者在外掛按確認。
+- 確認後 get_operation 實際回傳 applied，副本名稱 Eden MCP Test、320 × 160、VERTICAL、四邊內距 16、間距 16、兩個子層。子層位置 (16,16)、(16,88)，尺寸均 288 × 56，sourceUnchanged=true、differences=[]。下次 get_selection 仍回傳 Source。
+- 本次具備 T002/T004 的配對與摘要證據、T005–T008 的 API 回讀證據；畫布新增數量、實際 Figma 右側面板及圖層 ID/名稱的使用者目視核對仍待記錄。
+- 後續另一個預覽回傳 STALE_SELECTION，尚未驗證目標占用案例。T001、T003 完整選取組合、T009–T012 仍待實機驗收。操作及節點識別碼未寫入文件。
+
+- 使用者回覆完成目視核對：畫布只有一份新增副本，右側面板的 Auto Layout 設定正確。T005–T008 依 API 回讀與使用者確認列為通過。T002 連線與來源摘要已確認。
+- 嘗試進行目標已占用的下一輪讀取時，工具權限核可遭使用者拒絕，未執行該命令；保留其餘測試為待測。
+
+## 2026-12-22 · 目標已占用（T011 子案例）
+
+使用者保留原稿與已建立的副本，重新單選 Source。實際 get_selection 成功（320 × 160、兩個子層），以新的 operationId 提出 preview。真實 Figma 外掛回傳 TARGET_OCCUPIED、右側目標區域已被占用。確認目標占用時拒絕新預覽，未進入核准或寫入階段。
+
+## 2026-12-22 · 取消操作（T011 子案例）
+
+使用者向下移動既有副本 200 px 並單選 Source；新的 request_vertical_copy 實際回傳 pending。使用者按下取消後，get_operation 回傳 cancelled，未回傳副本。取消狀態的真實 Figma 通訊已驗證。尚待其他 T011 子案例及完整畫布核對。
+
+## 2026-12-22 · 預覽逾期（T011 子案例）
+
+真實 Figma 外掛的新預覽回傳 pending，等待超過 120 秒，get_operation 回傳 expired、TIMEOUT、預覽已逾期，無副本回傳。逾期保護通過。
+
+## 2026-12-22 · 多選防護（T003 子案例）
+
+使用者確認同時選取 Source 與 Eden MCP Test；SDK 真實 get_selection 回傳 INVALID_SELECTION。多選拒絕已驗證，等待選取單一矩形與回讀 Source 完成 T003。
+
+另外透過 codex -c 專案限定的 MCP 設定覆寫執行 mcp get eden_figma，CLI 實際顯示 enabled: true、transport: stdio 及正確入口。T001 SDK 工具列舉已有實測，Codex 實際工具呼叫仍待驗證。
+- 使用者以截圖確認單獨選取 Source 內 Rectangle 1；真實 get_selection 回傳 INVALID_SELECTION。單選矩形拒絕已驗證。
+- 重新單選 Source 後，真實 get_selection 成功，T003 四種選取情境通過。
+
+## 2026-12-22 · 改選保護（T011 子案例）
+
+新 preview 回傳 pending；使用者改選另一個 Frame，get_operation 回傳 cancelled / STALE_SELECTION（來源或選取已變更），沒有副本回傳。改選保護通過。
+
+## 2026-12-22 · 來源異動保護（T011 子案例）
+
+新預覽處於 pending，使用者保持 Source 選取並以 Figma Scale 工具縮放 Frame 與子層。實際 get_operation 回傳 cancelled / STALE_SELECTION；get_selection 顯示 Source 為 358 × 179、兩個直接子層，證實來源已異動。請使用者復原至原測試尺寸。T011 五種保護情境均已實測。
+
+## 2026-12-22 · 斷線重連（T009）
+
+Source 復原為 320 × 160，送出預覽 pending。使用者關閉並重開真實 Figma 外掛、重新配對。舊 operationId 查詢 unknown，新工作階段選取識別重新起始，且可讀取 Source。舊預覽未重送寫入，畫布數量待使用者目視核對。
+
+## 2026-12-22 · Codex CLI 正式工具驗收（T001）
+
+- 一次性 CLI 設定已確認自製 MCP 使用 stdio、入口正確。
+- Codex CLI 透過現有 ChatGPT 登入啟動，預設模型與 gpt-5.4 回傳 model_not_found。依本機模型目錄選擇 gpt-5.6-luna 後成功啟動模型。
+- CLI JSON 事件顯示真實 mcp_tool_call，server=eden_figma、tool=get_status、arguments={}；工具呼叫核可取消（user cancelled MCP tool call），未取得結果，因此 T001 未通過完整驗收。未改全域設定。
+
+## 2026-12-22 · 配對與越權防護（T010）
+
+以新版 SDK 實機驗收助手在實際本機橋接 Server 尚未配對時送出 auth 測試。get_selection 回傳 UNPAIRED；兩次真實 WebSocket 連線分別送出未配對讀取、固定不可能配對的碼，均 closeCode=1008、receivedMessages=0；越權 approve 參數回傳 unauthorizedParameterRejected=true；最終 paired=false。T010 通過。未接觸真實設計資料。
+
+重新執行 npm test 最終結果 4/4 通過（含 Figma main IPC VM 測試），實際 Figma 驗收另記。
+
+## 2026-12-22 · T012 首輪
+
+重新配對後，SDK 助手以 preview-lost 刻意不使用首次請求的回應，get_operation 查到 pending；以同 operationId 與 selectionRef 重送仍為同一筆 pending。等待使用者確認期間已逾期，查詢 expired / TIMEOUT，未新增副本。因此 T012 的回應遺失查詢與待確認去重已驗證，核准後的同 ID 去重仍待測。嘗試停止助手以改做 T001 時，終端機權限被拒絕，保留驗收助手現行工作階段。
+
+## 2026-12-22 · T012 重送與回讀驗收
+
+再次單選 Source，以 preview-lost 送出預覽並刻意捨棄首次成功回應。使用者於外掛核准一次；同一 operationId、selectionRef 重送後回傳 applied，get_operation 回讀相同副本 ID，第二次同 ID 重送也回傳相同副本 ID。兩次回讀差異均為空，sourceUnchanged=true。驗證同一工作階段同 ID 只指向同一份副本、遺失首次回應後可查回狀態。未將操作及節點 ID 寫入文件。畫布總數待最後目視確認。
+
+## 2026-12-22 · T001 正式 Codex CLI 驗收通過
+
+以一次性 MCP 設定啟動互動 Codex CLI 0.146.1，gpt-5.6-luna，read-only sandbox，保留工具核可。Codex 顯示「Allow the eden_figma MCP server to run tool get_status?」，選擇 Allow（僅核可一次）。實際工具輸出：{"listener":true,"paired":false,"pluginVersion":null}。四個工具的列舉已有 SDK stdio 證據。Codex 回報結果後已正常退出（exit 0），沒有更改全域設定。T001 通過。
+
+## 2026-12-22 · v0.1.0 最終驗收（完成）
+
+使用者確認最終 Figma 畫布只有三個 Frame（原稿 Source、第一次核准後移開的副本、T012 核准的新副本），完成 T009 與 T012 的最終數量核對。所有操作使用虛構測試資料。
+
+| ID | 實際證據 | 狀態 |
+|---|---|---|
+| T001 | SDK 列舉四工具；真正 Codex CLI 核准一次 get_status 並取得 listener=true、paired=false | 通過 |
+| T002 | Figma 外掛顯示已連線及選取摘要，Server 回報 paired=true | 通過 |
+| T003 | 空選、多選、單選矩形回傳 INVALID_SELECTION；重新單選 Source 成功 | 通過 |
+| T004 | Source 320 × 160、#FFFFFF、opacity=1、直接子層數 2 | 通過 |
+| T005 | 未核准時 pending，核准後 applied；使用者目視確認只新增一份 | 通過 |
+| T006 | 讀回 Eden MCP Test，原稿仍為 Source；使用者目視核對 | 通過 |
+| T007 | VERTICAL、四邊內距 16、間距 16、子層位置 (16,16)/(16,88)、子層尺寸 288 × 56，使用者檢查右側面板 | 通過 |
+| T008 | sourceUnchanged=true、differences=[]，原稿保持選取，使用者目視確認 | 通過 |
+| T009 | pending 時關閉外掛，重連後舊 ID unknown、新工作階段可讀取，最終畫布數量證實未增加副本 | 通過 |
+| T010 | 實際本機 Server 拒絕未配對請求、錯誤碼與越權 approve 參數，WebSocket 無資料回傳 | 通過 |
+| T011 | 真實 Figma 的取消 cancelled、逾期 expired/TIMEOUT、改選與縮放來源 cancelled/STALE_SELECTION、目標占用 TARGET_OCCUPIED 均拒絕建立 | 通過 |
+| T012 | 驗收助手刻意捨棄首次回應；實際 Figma 核准一次，重送同 ID 並查詢均回傳相同 applied 副本 ID，使用者確認總數僅三個 Frame | 通過 |
+
+自動測試與實機證據分開。T012 的回應遺失採客戶端刻意捨棄回應的模擬方式，未在真實 Figma 製造網路封包遺失；同 ID 去重、實際副本建立及回讀均已驗證。T010 的攻擊訊息為驗收助手送出的測試輸入，目標為實際本機 Server。
+
+最終重新執行 `npm run typecheck && npm test`，exit 0；TypeScript 型別檢查、建置及自動測試均通過，四項測試共 4/4、0 失敗。正式 Codex 與 SDK 實機助手皆已正常結束。v0.1.0 開發及驗收完成，未初始化 Git 或發布版本，待使用者按 HANDOFF.md 的 Commit 建議自行提交。

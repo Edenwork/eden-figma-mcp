@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<style>
+body{font:13px system-ui,sans-serif;color:var(--figma-color-text,#222);background:var(--figma-color-bg,#fff);margin:20px}
+h1{font-size:19px;margin:0 0 16px} h2{font-size:13px;margin-top:24px}
+button,input{font:inherit;padding:9px;border:1px solid #888;border-radius:6px}
+button{cursor:pointer;background:var(--figma-color-bg-secondary,#eee);color:inherit}
+#approve,#connect{background:#1674d1;color:white;border-color:#1674d1}
+#preview,#summary{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}
+#status{margin-bottom:12px} [hidden]{display:none!important}
+</style>
+<h1>Eden Figma MCP</h1><div id="status">尚未配對</div>
+<div id="pairing"><input id="code" type="password" placeholder="八位數配對碼" maxlength="8" inputmode="numeric" aria-label="配對碼"><button id="connect">配對</button></div>
+<button id="disconnect" hidden>斷線</button>
+<h2>目前選取</h2><div id="summary"></div>
+<h2>操作預覽</h2><div id="preview"></div>
+<button id="approve" hidden>確認建立副本</button> <button id="cancel" hidden>取消</button>
+<script>/* UI_SCRIPT */</script></html>

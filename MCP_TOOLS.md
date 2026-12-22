@@ -1,0 +1,39 @@
+# MCP 工具契約 · v0.1.0
+
+只公開四個工具。以下為工具層資料，不是完整 JSON-RPC 封包。拒絕未宣告欄位。識別碼為不透明字串，僅在目前連線有效。
+
+| 工具 | 輸入 | 回傳及副作用 |
+|---|---|---|
+| get_status | 空物件 | listener、paired、pluginVersion，不回傳配對碼 |
+| get_selection | 空物件 | selectionRef、name、width、height、background、childCount。單色以十六進位及透明度表示，其他類型標記 mixed、none 或 complex |
+| request_vertical_copy | selectionRef、operationId | 驗證來源，顯示外掛本機預覽，立即回傳 pending 與 plan。核准後由外掛執行一次 |
+| get_operation | operationId | 讀取 pending、applied、cancelled、expired、failed 或 unknown。已套用時重新讀取副本及原稿，回傳實測結果 |
+
+## 範例資料
+
+get_selection 成功回傳的示意值如下。
+
+```json
+{"selectionRef":"s1","name":"Source","width":320,"height":160,"background":{"color":"#FFFFFF","opacity":1},"childCount":2}
+```
+
+request_vertical_copy 的輸入範例。
+
+```json
+{"selectionRef":"s1","operationId":"op-001"}
+```
+
+get_operation 的成功回傳範例。實作必須讀取畫布，禁止直接複製預覽值。
+
+```json
+{"operationId":"op-001","state":"applied","sourceUnchanged":true,"copy":{"id":"12:8","name":"Eden MCP Test","width":320,"height":160,"layoutMode":"VERTICAL","padding":[16,16,16,16],"gap":16,"childCount":2,"childPositions":[[16,16],[16,88]]},"differences":[]}
+```
+
+## 生命週期
+
+- 只允許一個待確認操作。預覽 120 秒失效，取消、改選、來源異動或斷線即作廢。只需在外掛確認一次，下一輪對話可查結果，不持續輪詢。
+- 以工作階段及 operationId 去重。同 ID 同輸入回傳現況，不再顯示預覽或複製。相同 ID 不同輸入回覆 CONFLICT。確認後立即消耗授權。
+- WebSocket 訊息含 version、requestId、type、payload。回應以 requestId 對應；operationId 跨請求識別同一操作。一般通訊逾時建議 5 秒，人工確認另計。
+- 錯誤使用 MCP 工具錯誤格式，附 code、message、nextAction。區分 NOT_CONNECTED、UNPAIRED、INVALID_SELECTION、UNSUPPORTED_LAYOUT、STALE_SELECTION、TARGET_OCCUPIED、CONFLICT、TIMEOUT、VERIFY_FAILED。若執行結果不明，回報 unknown，不能推定沒有寫入。
+
+未來的元件、變數、圖層重組工具依 [版本規劃](ROADMAP.md) 另訂契約。

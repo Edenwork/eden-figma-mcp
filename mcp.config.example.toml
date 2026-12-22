@@ -1,0 +1,4 @@
+# 複製到專案 .codex/config.toml（已有內容時請合併）。
+[mcp_servers.eden_figma]
+command = "/opt/homebrew/opt/node@20/bin/node"
+args = ["/Users/edenchen/Projects/eden-figma-mcp/dist/server/index.js"]

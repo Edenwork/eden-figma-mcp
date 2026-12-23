@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 
-const client = new Client({ name: "eden-live-test", version: "0.1.0" });
+const client = new Client({ name: "eden-live-test", version: "0.2.0" });
 const transport = new StdioClientTransport({ command: process.execPath, args: ["dist/server/index.js"] });
 await client.connect(transport);
 const tools = await client.listTools();
@@ -14,6 +14,8 @@ const cli = createInterface({ input: process.stdin, output: process.stdout });
 let selectionRef;
 let operationId;
 let operationSelectionRef;
+let lastCardRequest;
+let appliedCardId;
 async function call(name, args = {}, discard = false) {
   const result = await client.callTool({ name, arguments: args });
   if (discard) {
@@ -42,7 +44,7 @@ async function auth() {
   await rejectedSocket({ version: 1, requestId: randomUUID(), type: "get_selection", payload: {} });
   await rejectedSocket({
     version: 1, requestId: randomUUID(), type: "pair",
-    payload: { code: "00000000", pluginVersion: "0.1.0" }
+    payload: { code: "00000000", pluginVersion: "0.2.0" }
   });
   const result = await client.callTool({
     name: "request_vertical_copy",
@@ -53,20 +55,51 @@ async function auth() {
 }
 try {
   await call("get_status");
-  console.log("可用指令：status / selection / preview / preview-lost / repeat / operation / auth / quit");
+  console.log("可用指令：status / selection / preview / preview-lost / card x y / revision x y / repeat / operation / auth / quit");
   while (true) {
-    const command = (await cli.question("eden> ")).trim();
+    const [command, ...args] = (await cli.question("eden> ")).trim().split(/\s+/);
     if (command === "quit") break;
     if (command === "status") await call("get_status");
     else if (command === "selection") selectionRef = (await call("get_selection"))?.selectionRef;
     else if ((command === "preview" || command === "preview-lost") && selectionRef) {
       operationId = randomUUID();
       operationSelectionRef = selectionRef;
+      lastCardRequest = undefined;
       await call("request_vertical_copy", { selectionRef, operationId }, command === "preview-lost");
+    } else if (command === "card" || command === "revision") {
+      const [x, y] = args.map(Number);
+      if (args.length !== 2 || !Number.isFinite(x) || !Number.isFinite(y)) {
+        console.log("請提供空白區域座標，例如 card 0 0。");
+        continue;
+      }
+      if (command === "revision" && !appliedCardId) {
+        console.log("請先建立 Card 並查詢 operation，確認 applied。");
+        continue;
+      }
+      operationId = randomUUID();
+      operationSelectionRef = undefined;
+      const revision = command === "revision";
+      lastCardRequest = {
+        operationId, position: { x, y },
+        card: {
+          name: revision ? "Sample Card v2" : "Sample Card",
+          title: revision ? "Forest trail" : "Mountain trail",
+          description: revision ? "A fictional forest destination with more details." : "A fictional mountain destination.",
+          buttonText: revision ? "View route" : "Explore",
+          ...(revision ? { width: 400, imageHeight: 180, background: "#E7F5EC", buttonColor: "#166534", buttonWidth: "HUG" } : {})
+        },
+        ...(revision ? { revisionOf: appliedCardId } : {})
+      };
+      await call("request_card", lastCardRequest);
+    } else if (command === "repeat" && lastCardRequest) {
+      await call("request_card", lastCardRequest);
     } else if (command === "repeat" && operationId && operationSelectionRef) {
       await call("request_vertical_copy", { selectionRef: operationSelectionRef, operationId });
     } else if (command === "auth") await auth();
-    else if (command === "operation" && operationId) await call("get_operation", { operationId });
+    else if (command === "operation" && operationId) {
+      const result = await call("get_operation", { operationId });
+      if (result?.state === "applied" && result.card) appliedCardId = operationId;
+    }
     else console.log("請先執行 selection 或 preview，或輸入 quit。");
   }
 } finally {

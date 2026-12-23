@@ -43,6 +43,7 @@ figma.ui.onmessage = raw => {
     let data;
     if (req.type === "get_selection") data = canvas.selection();
     else if (req.type === "request_vertical_copy") data = canvas.request(req.payload.selectionRef,req.payload.operationId);
+    else if (req.type === "request_organize_copy") data = canvas.requestOrganize(req.payload.selectionRef, req.payload.operationId);
     else if (req.type === "request_card") data = canvas.requestCard(req.payload);
     else data = canvas.get(req.payload.operationId);
     const validated = req.type === "get_selection" ? validate(selectionSchema, data) : validate(operationSchema, data);

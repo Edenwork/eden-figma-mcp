@@ -1,6 +1,7 @@
 import { EdenError, errorInfo, type Operation, type Plan } from "../shared/protocol.js";
 import { type CardInput, type CardPlan } from "../shared/card.js";
 import { buildCard, cardFont, cardSnapshot, cardNodeIds, readCard, cardDifferences } from "./card.js";
+import { planOrganization, organizationUnchanged, loadOrganizationFonts, organizeClone, measureOrganization, type Organization, type OrganizedCopy } from "./organize.js";
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 const fail = (code: string, message: string): never => { throw new EdenError(code, message); };
 function selected(): FrameNode {
@@ -48,10 +49,10 @@ function createPlan(frame: FrameNode): Plan {
   checkSpace(plan, frame.id);
   return plan;
 }
-function checkSpace(plan: { x: number; y: number; width: number; height: number }, ignoreId?: string) {
+function checkSpace(plan: { x: number; y: number; width: number; height: number }, ignoreId?: string, useRenderBounds = false) {
   for (const node of figma.currentPage.children) {
     if (node.id === ignoreId) continue;
-    const bounds = node.absoluteBoundingBox;
+    const bounds = (useRenderBounds && "absoluteRenderBounds" in node ? node.absoluteRenderBounds : null) ?? node.absoluteBoundingBox;
     if (bounds && bounds.x < plan.x+plan.width && bounds.x+bounds.width > plan.x &&
         bounds.y < plan.y+plan.height && bounds.y+bounds.height > plan.y)
       fail("TARGET_OCCUPIED", "目標區域已被占用。");
@@ -60,7 +61,8 @@ function checkSpace(plan: { x: number; y: number; width: number; height: number 
 type BaseEntry = { input: string; operation: Operation; expires: number; copy?: FrameNode };
 type VerticalEntry = BaseEntry & { kind: "vertical"; source: FrameNode; original: string };
 type CardEntry = BaseEntry & { kind: "card"; page: PageNode; selection: string; source?: FrameNode; original?: string; sourceIds?: string[]; approving?: boolean; generatedIds?: string[] };
-type RecordEntry = VerticalEntry | CardEntry;
+type OrganizeEntry = BaseEntry & { kind: "organize"; page: PageNode; organization: Organization; approving?: boolean; result?: OrganizedCopy };
+type RecordEntry = VerticalEntry | CardEntry | OrganizeEntry;
 function selectionIds() { return JSON.stringify(figma.currentPage.selection.map(node => node.id).sort()); }
 function cardSourceUnchanged(entry: CardEntry): boolean {
   const source = entry.source;
@@ -70,6 +72,15 @@ function cardSourceUnchanged(entry: CardEntry): boolean {
   } catch {
     return false;
   }
+}
+function organizeSpace(organization: Organization, copy?: FrameNode) {
+  const { plan, source } = organization;
+  const bounds = (copy ?? source.node).absoluteRenderBounds;
+  const target = copy && bounds ? bounds : bounds ? {
+    x: plan.x + bounds.x - source.x, y: plan.y + bounds.y - source.y,
+    width: bounds.width, height: bounds.height
+  } : plan;
+  checkSpace(target, copy?.id, true);
 }
 function cardSpace(plan: CardPlan) {
   checkSpace({ ...plan.position, width: plan.card.width, height: plan.reservedHeight });
@@ -97,6 +108,14 @@ export class CanvasSession {
         cardSpace(entry.operation.cardPlan!);
         return;
       }
+      if (entry.kind === "organize") {
+        if (figma.currentPage !== entry.page || figma.currentPage.selection.length !== 1 ||
+            figma.currentPage.selection[0].id !== entry.organization.source.node.id ||
+            !organizationUnchanged(entry.organization))
+          throw new EdenError("STALE_SELECTION", "頁面、選取或來源已變更");
+        organizeSpace(entry.organization);
+        return;
+      }
       if (selected().id !== entry.source.id || snapshot(entry.source) !== entry.original) throw new EdenError("STALE_SELECTION","來源或選取已變更");
       checkSpace(entry.operation.plan!, entry.source.id);
     } catch(error) {
@@ -120,6 +139,56 @@ export class CanvasSession {
     const entry: VerticalEntry = { kind:"vertical", input:selectionRef, source:frame, original:this.ref.snapshot, operation, expires:Date.now()+120000 };
     this.entries.set(operationId,entry); this.notify(operation);
     return operation;
+  }
+  requestOrganize(selectionRef: string, operationId: string): Operation {
+    const existing = this.entries.get(operationId);
+    if (existing) {
+      if (existing.kind !== "organize" || existing.input !== selectionRef) return fail("CONFLICT", "此操作 ID 已用於其他輸入。");
+      return this.get(operationId);
+    }
+    this.checkPending();
+    if ([...this.entries.values()].some(entry => entry.operation.state === "pending")) return fail("CONFLICT", "已有待確認操作。");
+    if (!this.ref || this.ref.id !== selectionRef || selected().id !== this.ref.frame.id ||
+        snapshot(this.ref.frame) !== this.ref.snapshot) return fail("STALE_SELECTION", "選取快照已失效，請重新讀取。");
+    const organization = planOrganization(this.ref.frame);
+    organizeSpace(organization);
+    const operation: Operation = { operationId, state: "pending", organizePlan: organization.plan };
+    const entry: OrganizeEntry = { kind: "organize", input: selectionRef, operation, organization,
+      page: figma.currentPage, expires: Date.now() + 120000 };
+    this.entries.set(operationId, entry);
+    this.notify(operation);
+    return operation;
+  }
+  private async approveOrganize(entry: OrganizeEntry) {
+    if (entry.approving) return;
+    entry.approving = true;
+    const { operationId } = entry.operation;
+    try {
+      await loadOrganizationFonts(entry.organization);
+      if (this.entries.get(operationId) !== entry) return;
+      this.current(entry);
+      if (entry.operation.state !== "pending") return;
+      entry.operation.state = "failed";
+      const source = entry.organization.source.node;
+      if (source.type !== "FRAME") throw new EdenError("VERIFY_FAILED", "來源類型變更");
+      entry.copy = source.clone();
+      entry.result = organizeClone(entry.copy, entry.organization);
+      organizeSpace(entry.organization, entry.copy);
+      const { differences } = measureOrganization(entry.organization, entry.result);
+      if (differences.length) {
+        entry.operation.differences = differences;
+        throw new EdenError("VERIFY_FAILED", "整理副本實際結果與預覽不符");
+      }
+      entry.operation.state = "applied";
+    } catch (error) {
+      if (this.entries.get(operationId) !== entry) return;
+      this.current(entry);
+      if (!["pending", "failed"].includes(entry.operation.state)) return;
+      entry.operation = { ...entry.operation, state: "failed", error: errorInfo(error) };
+      try { if (entry.copy && !entry.copy.removed) entry.copy.remove(); }
+      catch { entry.operation.state = "unknown"; }
+    }
+    if (this.entries.get(operationId) === entry) this.notify(this.get(operationId));
   }
   requestCard(input: CardInput): Operation {
     const serialized = JSON.stringify(input);
@@ -194,6 +263,7 @@ export class CanvasSession {
       entry.operation = { ...entry.operation,state:"cancelled" }; this.notify(entry.operation); return;
     }
     if (entry.kind === "card") return this.approveCard(entry);
+    if (entry.kind === "organize") return this.approveOrganize(entry);
     // Consume approval before cloning; only this newly created reference may be removed.
     entry.operation.state = "failed";
     try {
@@ -247,6 +317,16 @@ export class CanvasSession {
         return { ...entry.operation, card, sourceUnchanged, differences };
       } catch (error) {
         return { ...entry.operation, differences: ["Card 結構無法回讀"], error: errorInfo(error) };
+      }
+    }
+    if (entry.kind === "organize") {
+      if (!entry.result || copy.removed || copy.parent !== figma.currentPage || entry.page !== figma.currentPage)
+        return { operationId, state: "unknown" };
+      try {
+        const { measurement, differences } = measureOrganization(entry.organization, entry.result);
+        return { ...entry.operation, organized: measurement, sourceUnchanged: organizationUnchanged(entry.organization), differences };
+      } catch (error) {
+        return { ...entry.operation, differences: ["整理副本無法回讀"], error: errorInfo(error) };
       }
     }
     if (copy.removed || entry.source.removed || copy.parent !== figma.currentPage) return { operationId,state:"unknown" };

@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-const bundle = await build({ stdin: { contents: 'export { CanvasSession } from "./src/plugin/canvas.ts"; export { cardInput } from "./src/shared/card.ts";', resolveDir: process.cwd() }, bundle: true, format: "esm", platform: "node", write: false });
-const { CanvasSession, cardInput } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
+const bundle = await build({ stdin: { contents: 'export { CanvasSession } from "./src/plugin/canvas.ts"; export { cardInput } from "./src/shared/card.ts"; export { operation } from "./src/shared/protocol.ts";', resolveDir: process.cwd() }, bundle: true, format: "esm", platform: "node", write: false });
+const { CanvasSession, cardInput, operation } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 
 function fixture() {
   const page = { id: "page", children: [], selection: [] };
   let sequence = 0;
   const created = [];
   function create(type) {
-    let fixedWidth = 100, fixedHeight = 100, x = 0, y = 0;
+    let fixedWidth = 100, fixedHeight = 100, x = 0, y = 0, fontName;
     const node = {
       id: String(++sequence), type, name: type, parent: page, visible: true, locked: false, rotation: 0, opacity: 1,
       strokes: [], effects: [], fills: [], cornerRadius: 0, children: [],
@@ -43,6 +43,8 @@ function fixture() {
       set y(value) { y = value; },
       get absoluteBoundingBox() { return { x: this.x, y: this.y, width: this.width, height: this.height }; },
       getStyledTextSegments() { return []; },
+      get fontName() { return fontName; },
+      set fontName(value) { fontName = { ...value, nativeMetadata: true }; },
       resize(w, h) { fixedWidth = w; fixedHeight = h; },
       appendChild(child) {
         child.parent.children = child.parent.children.filter(value => value !== child);
@@ -82,6 +84,8 @@ test("Card 契約、預覽、確認、實測替身、修訂與跨工具去重", 
   const first = session.get("card");
   assert.equal(first.state, "applied");
   assert.deepEqual(first.differences, []);
+  assert.deepEqual(first.card.title.fontName, { family: "Inter", style: "Regular" });
+  assert.ok(operation.safeParse(JSON.parse(JSON.stringify(first))).success);
   assert.equal(first.card.frame.horizontal, "FIXED");
   assert.equal(first.card.frame.vertical, "HUG");
   assert.equal(first.card.image.horizontal, "FILL");

@@ -67,13 +67,15 @@ export function buildCard(root: FrameNode, plan: CardPlan, track: (node: SceneNo
 }
 
 function measure(node: FrameNode | RectangleNode | TextNode) {
+  const fontName = node.type === "TEXT" ? node.fontName : figma.mixed;
+  const fontSize = node.type === "TEXT" ? node.fontSize : figma.mixed;
   return { id: node.id, name: node.name, type: node.type, x: node.x, y: node.y,
     width: node.width, height: node.height, horizontal: node.layoutSizingHorizontal,
     vertical: node.layoutSizingVertical, fill: fill(node),
     ...(node.type === "TEXT" ? {
       text: node.characters,
-      fontName: node.fontName === figma.mixed ? undefined : node.fontName,
-      fontSize: node.fontSize === figma.mixed ? undefined : node.fontSize,
+      fontName: fontName === figma.mixed ? undefined : { family: fontName.family, style: fontName.style },
+      fontSize: fontSize === figma.mixed ? undefined : fontSize,
       textAutoResize: node.textAutoResize
     } : {}) };
 }

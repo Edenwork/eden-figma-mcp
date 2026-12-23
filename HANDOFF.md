@@ -1,6 +1,6 @@
-# 接手進度｜2026-12-22
+# 接手進度｜2026-12-23
 
-**目前階段：v0.1.0 已完成驗收並推送 GitHub；v0.2.0 開發分支已建立，Card 規格與契約草稿完成，尚未接入 MCP 或 Figma 外掛。**
+**目前階段：v0.1.0 已完成驗收；v0.2.0 Card 建立與修訂已接入 MCP Server 及 Figma 外掛，型別檢查與 7 項自動測試通過，待真實 Figma Desktop 驗收 C001–C006。**
 
 ## 已完成
 
@@ -27,19 +27,25 @@
 
 ## v0.2.0 接手順序
 
-1. 先讀 [V0.2.0.md](V0.2.0.md) 的第一版受限 Card 工具規格，並檢查 [src/shared/card.ts](src/shared/card.ts) 的 Zod 草稿。這兩份是本輪新增的草稿。
-2. 把 request_card 接入共享 request/response 契約、MCP Server 及 CanvasSession。沿用跨工具 operationId 去重與單一待確認規則，不能讓網路端代替外掛確認。
-3. 實作建立可編輯 Frame、Rectangle、Text、Button Frame，處理 Fixed、Fill、Hug。字型載入須在寫入前完成；非同步等待後再確認工作階段、頁面、選取、修訂來源及目標空間仍一致。
-4. 支援已建立 Card 的修訂副本、回讀實際結果及失敗清理，保留原稿。新增外掛 UI 預覽、錯誤與量測展示。
-5. 新增測試，重跑 v0.1.0 既有 4 項自動測試，依 V0.2.0.md 的 C001–C006 進行真實 Figma Desktop 驗收。尚無 v0.2.0 實機證據。
+- [x] 從乾淨 main 切換至既有 origin/feat/v0.2.0，建立本機追蹤分支，安裝鎖定依賴。
+- [x] 接入 request_card、get_operation Card 回讀、跨工具去重、單一待確認、0.2.0 兩端配對。
+- [x] 建立可編輯 Card、字型非同步載入後重新核對、修訂副本、預覽與實際量測、失敗清理。
+- [x] 自動測試 7/7（既有四項回歸、三項 Card 畫布替身測試），更新實機驗收助手。
+- [ ] **下一個動作：在本機 Figma 空白 Design 檔案中建立具有 UI 的 Development plugin。** 本 clone 未有 plugin-id.txt 或已登錄外掛資料夾。取得核發 ID 後填入 Git 排除的 plugin-id.txt，再依 README 建置並匯入或更新既有外掛。
+- [ ] 以本機 Codex 啟動專案 MCP，確認五個工具及配對，執行 [V0.2.0.md](V0.2.0.md) 的 C001–C006 真實畫布案例。外掛內人工確認每筆寫入；記錄實機結果再更新版本狀態。
+- [x] 依使用者授權將本輪變更拆為四筆本機 Conventional Commits。
+- [ ] 完成實機驗收後再決定版本標籤與合併。
 
-目前卡在第 2 步之前；為讓 v0.1.0 原有工具保持可用，尚未註冊 request_card，未修改既有 main/bridge/UI/CanvasSession。package.json 仍為 0.1.0；版本更新及配對相容性策略須在接通工具時一併處理。
+### 本輪 Commit
 
-### 本輪建議 Commit
-
-- docs(spec): 定義 v0.2.0 Card 建立與修訂驗收範圍
-- feat(protocol): 新增 Card 結構及排版契約草稿
-- docs(handoff): 記錄 v0.1.0 標籤與 v0.2.0 接手進度
+- feat(protocol): 接通 Card 工具契約並更新雙端配對版本
+  - src/shared/{protocol,card}.ts、src/server/{index,bridge}.ts、package.json、package-lock.json
+- feat(plugin): 實作 Card 預覽、建立與修訂副本及實際量測
+  - src/plugin/{card,canvas,main,ui}.ts
+- test(card): 增加 Card 畫布替身、MCP 整合與 IPC 回歸驗證
+  - tests/{card,integration,plugin-ipc}.test.mjs、scripts/live-test.mjs
+- docs(handoff): 更新 v0.2.0 操作指南與驗收交接
+  - README.md、MCP_TOOLS.md、V0.2.0.md、HANDOFF.md、CHANGELOG.md、DEV_NOTES.md
 
 ## 另一台電腦接手
 
@@ -57,6 +63,6 @@ npm run build
 
 ## 變更與阻礙
 
-未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。已取得 Figma 核發 ID，保存在 Git 排除的 plugin-id.txt 及原始開發外掛資料夾。本輪草稿與交接檔屬於 feat/v0.2.0 開發分支，尚未合併 main 或標記 v0.2.0。
+未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。原電腦曾取得 Figma 核發 ID 並存放於 Git 排除檔案。此 clone 尚未填入 ID。本輪變更已拆分提交至本機 feat/v0.2.0 分支，尚未推送、未合併 main、未標記 v0.2.0。
 
 詳細驗證方式及 T001–T012 的最終證據見 [開發筆記](DEV_NOTES.md)。T012 的遺失回應是驗收助手刻意捨棄回應的模擬情境，實際副本建立、重送及回讀均在 Figma Desktop 驗證。正式 Codex CLI 與驗收助手均已結束，使用下一次工作階段需重新配對。

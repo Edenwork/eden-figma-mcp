@@ -1,6 +1,6 @@
 # Eden Figma MCP · 開發交接包
 
-2026-12-22　｜　版本 v0.1.0　｜　開發與驗收完成，尚未發布
+2026-12-23　｜　v0.2.0 開發中，Card 待實機驗收
 
 v0.1.0 已通過 12 項實機驗收與 4 項自動測試。實機包含真實 Codex CLI 的 MCP 工具呼叫、Figma Desktop 操作及回讀；完整證據見 [DEV_NOTES.md](DEV_NOTES.md)。
 
@@ -29,7 +29,7 @@ v0.1.0 已通過 12 項實機驗收與 4 項自動測試。實機包含真實 Co
 
 後續對話只要輸入「讀取 HANDOFF.md，接續第一個尚未完成的工作，並更新驗證紀錄」。
 
-## v0.1.0 本機建置
+## 本機建置
 
 本機使用 Node 20、npm 10，已鎖定 SDK、Figma 型別及建置套件版本。先從專案根目錄執行：
 
@@ -92,4 +92,4 @@ npm run plugin:install -- "Eden Figma MP"
 npm run test:live
 ```
 
-從另一個 Mac 終端機執行 npm run pair，將顯示的八位數碼貼入外掛。驗收助手支援 status、selection、preview、preview-lost、repeat、operation、auth 及 quit。實際使用 Codex 之前請先輸入 quit，釋放 38471 port。此助手的結果用於 SDK 與 Figma 實機通訊驗收，Codex 工作階段的 T001 另行驗證。
+從另一個 Mac 終端機執行 npm run pair，將顯示的八位數碼貼入外掛。驗收助手支援 status、selection、preview、preview-lost、card x y、revision x y、repeat、operation、auth 及 quit。Card 範例與驗收方式見 [V0.2.0.md](V0.2.0.md)。0.2.0 Server 與外掛必須同步更新。實際使用 Codex 之前請先輸入 quit，釋放 38471 port。此助手的結果用於 SDK 與 Figma 實機通訊驗收，Codex 工作階段的 T001 另行驗證。

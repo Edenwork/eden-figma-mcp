@@ -156,3 +156,41 @@ Source 復原為 320 × 160，送出預覽 pending。使用者關閉並重開真
 - 新增 V0.2.0.md 與 src/shared/card.ts（Card Zod 契約草稿）。曾開始接入工具註冊，但為避免半完成工具暴露而撤回本輪對既有 protocol 與 server 入口的暫時變動。
 - npm run typecheck、npm run build 實際通過；既有 runtime 仍是 v0.1.0。未執行本輪完整自動測試，v0.2.0 功能尚未接通亦未實機驗證。
 - 使用者要求先整理交接，明日從另一台電腦繼續；後續步驟及跨電腦 clone 指令見 HANDOFF.md。本輪草稿和文件按功能拆分提交至開發分支。
+
+
+## 2026-12-23 · v0.2.0 Card 接續開發
+
+環境：macOS 15.7.2（arm64）、Node.js v22.16.0、npm 10.9.2、Codex CLI 0.179.0-alpha.5.1、Figma Desktop 126.13.7。工作目錄乾淨，main 原指向 ae3d43d，origin/feat/v0.2.0 指向 0e1d95e。已建立本機追蹤分支，保留 v0.1.0 標籤。
+
+### 執行紀錄
+
+| 命令 | 結果 |
+|---|---|
+| git status --short --branch、git branch -avv、git log -5 --oneline --all | 確認初始 main 乾淨且遠端開發分支存在 |
+| git switch --track origin/feat/v0.2.0 | 沙箱限制 .git/index.lock；取得核准後成功切換 |
+| npm ci | 初次無法寫入 npm log 目錄且安裝中斷；取得核准後成功安裝 103 個套件。npm audit 摘要回報 5 項（2 moderate、3 high），依賴版本沿用既有鎖定檔，本輪未調整依賴 |
+| npm run typecheck | 最終通過 |
+| node --check scripts/live-test.mjs | 通過 |
+| node --test tests/card.test.mjs | Card 畫布替身 3/3 通過 |
+| npm test | 沙箱內 loopback listen EPERM，6/7；取得核准後最終 7/7 通過（包含 build、MCP stdio、WebSocket 整合與 IPC） |
+| git diff --check | 通過 |
+
+### 自動化與實機狀態
+
+| 案例 | 本輪自動化結果 | Figma 實機 |
+|---|---|---|
+| v0.1.0 四項自動回歸 | 4/4 通過，新增五工具枚舉與 Card IPC 路徑 | 歷史 T001–T012 於 2026-12-22 通過，本輪未重跑 |
+| C001 | MCP SDK 枚舉五工具、0.2.0 配對與 Card request 轉送通過 | 未執行，需真實 Codex + Figma |
+| C002 | Card IPC 預覽與取消、畫布替身核准前零新增通過 | 未執行 |
+| C003–C004 | 虛構畫布替身建立六個節點與幾何、樣式、字型及排版檢查通過 | 未執行，真實 Auto Layout 行為待驗 |
+| C005 | 畫布替身修訂 Fill/Hug、文字、顏色、寬度及原稿比對通過 | 未執行 |
+| C006 | 畫布替身取消、逾期、跨頁/改選、占用、斷線、去重、修訂來源異動、非同步字型競態及部分建置失敗清理通過 | 未執行 |
+
+兩端配對版本均為 0.2.0，封包版號沿用 1；舊版外掛需重新建置並更新。建置成功時警示本 clone 尚未填入 plugin-id.txt，manifest 需 Figma 核發 ID 才能完成載入。實機驗收待使用者建立或提供本機 Development plugin 資料夾路徑。沒有操作任何實際畫布，沒有覆寫全域 MCP 設定。測試替身的 Hug/Fill 計算僅代表模擬成功。
+
+具體實機操作及虛構 Card 範例見 V0.2.0.md，下一個動作見 HANDOFF.md。
+
+
+### 本機 Git 提交
+
+依使用者要求，先執行 `git status --short --branch`、`git diff --check`、`git diff --cached --stat` 與 `git ls-files --others --exclude-standard`，確認起始無 staged 變更、diff 無空白錯誤。依 HANDOFF.md 分組執行 `git add -- <分組檔案>` 與 `git commit -m <文案>`，將本輪已驗證的變更拆成四筆 commit。程式碼與測試內容沿用本輪 7/7 通過的結果。C001–C006 仍待真實 Figma 驗收。

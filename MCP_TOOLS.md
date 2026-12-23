@@ -37,3 +37,10 @@ get_operation 的成功回傳範例。實作必須讀取畫布，禁止直接複
 - 錯誤使用 MCP 工具錯誤格式，附 code、message、nextAction。區分 NOT_CONNECTED、UNPAIRED、INVALID_SELECTION、UNSUPPORTED_LAYOUT、STALE_SELECTION、TARGET_OCCUPIED、CONFLICT、TIMEOUT、VERIFY_FAILED。若執行結果不明，回報 unknown，不能推定沒有寫入。
 
 未來的元件、變數、圖層重組工具依 [版本規劃](ROADMAP.md) 另訂契約。
+
+
+## v0.2.0 擴充
+
+維持上述四個工具，新增 `request_card`，接受帶預設值的完整 Card 規格、position、operationId 及選填 revisionOf。詳細輸入與驗收見 [V0.2.0.md](V0.2.0.md) 及 [共享 schema](src/shared/card.ts)。既有 `get_operation` 增加 cardPlan（預覽）及 card（實際量測），包含六個可編輯節點的幾何、填色、文字、尺寸模式與字型、框架與按鈕排版。讀回已在人工作業中替換的文字時省略內容並回報差異。
+
+Card 與垂直副本共用 operationId、單一待確認操作、120 秒失效、外掛核准與斷線清理。兩端配對版本同步為 0.2.0，封包格式 version 維持 1。

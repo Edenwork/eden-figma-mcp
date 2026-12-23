@@ -1,6 +1,6 @@
 # 接手進度｜2026-12-23
 
-**目前階段：已建立本機 v0.2.0 標籤，完成 C001–C006 核心實機驗收、7/7 自動測試及自然語言 MVP 建立與修訂測試。**
+**目前階段：v0.3.0 第一階段智慧命名與巢狀 Auto Layout 核心實機已驗證，11/11 自動測試通過，前兩版工具及標籤保留。**
 
 ## 已完成
 
@@ -41,9 +41,36 @@
 - [x] 在本專案建立 .codex/config.toml，使用本機 Node 及 server 絕對路徑；以本機 Git 排除規則保護設定檔。Codex mcp get 已確認 stdio 啟用。
 - [x] 自然語言 MVP 測試：直接啟動本專案設定的 Codex CLI，建立 Atlas Mini（360 × 355）與修訂 Atlas Mini Pro（420 × 358），兩張均實際回讀成功；原稿不變、differences=[]。
 - [x] 依使用者授權將自然語言 MVP 驗收及交接文件另行提交本機 Git。
-- [ ] **下一個動作：在 Codex 桌面 app 的此專案開始新工作階段，載入專案 MCP 後配對並以自然語言開始使用。** 以實際操作回饋規劃 v0.3.0；由使用者決定合併或推送 v0.2.0。
+- [x] v0.2.0 自然語言 MVP 已完成，開始 v0.3.0 第一階段。由使用者決定合併或推送 v0.2.0。
 
-### 本輪 Commit
+## v0.3.0 開發與驗收
+
+- [x] 建立本機 codex/v0.3.0 分支，保留前兩版標籤及既有工具。
+- [x] 定義 [V0.3.0.md](V0.3.0.md) 限定範圍、命名推導、巢狀排版規則及 N001–N006。
+- [x] 完成第六個工具 request_organize_copy、外掛預覽、核准、複製、量測、深層來源驗證、字型載入與失敗清理。
+- [x] npm run typecheck、npm test 11/11，前兩版既有七項自動測試回歸通過。已安裝本機 0.3.0 外掛。
+- [x] 透過本機 Figma 實機驗證既有 Card 保留排版、文字及樣式；兩張虛構 Card 的普通父 Frame 轉換為一個 Horizontal、兩個 Vertical Auto Layout，共 13 節點，原稿不變、differences=[]。
+- [x] 目前 Codex 專案對話已直接載入六個工具，成功配對 0.3.0；智慧命名 Frame 2 → Vertical Stack、保留五個既有 Auto Layout，與同 ID 去重均實測通過。
+- [x] 使用者將最新整理副本的父 Frame 高度 358 → 400，第一張 Fixed Card 維持 355，第二張 Fill Card 變為 400；get_operation 正確偵測手動異動，來源保持不變。
+- [x] 實機改選失效、取消、同 ID 去重、子 Frame 越界拒絕；逾期、斷線、預覽後占用、字型失敗與清理仍只完成替身測試。
+- [x] 依使用者授權將 v0.3.0 第一階段規格、契約、外掛、測試及交接文件拆為五筆本機 Conventional Commits。
+- [ ] **下一個動作：以去識別的 Stitch 匯入或更接近實際使用的既有 Frame 擴大驗收，並根據結果規劃第二階段（群組、非等距或不規則排列的保守推論）。** 現有第一階段功能可先使用；保留實機與模擬測試區分。
+
+
+### v0.3.0 第一階段 Commit
+
+- docs(spec): 定義既有 Frame 智慧命名與巢狀排版驗收範圍
+  - AGENTS.md、V0.3.0.md
+- feat(protocol): 新增整理副本工具並更新 0.3.0 雙端配對版本
+  - src/shared/{organize,protocol}.ts、src/server/index.ts、package.json、package-lock.json
+- feat(plugin): 實作保守命名、巢狀排版及安全整理副本
+  - src/plugin/{organize,canvas,main,ui}.ts
+- test(organize): 新增整理副本及前兩版回歸測試
+  - tests/{organize,integration,plugin-ipc}.test.mjs、scripts/live-test.mjs
+- docs(handoff): 更新 v0.3.0 實機驗收與交接紀錄
+  - HANDOFF.md、DEV_NOTES.md、CHANGELOG.md、MCP_TOOLS.md、README.md
+
+### v0.2.0 Commit
 
 - feat(protocol): 接通 Card 工具契約並更新雙端配對版本
   - src/shared/{protocol,card}.ts、src/server/{index,bridge}.ts、package.json、package-lock.json
@@ -79,6 +106,6 @@ npm run build
 
 ## 變更與阻礙
 
-未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。原電腦曾取得 Figma 核發 ID 並存放於 Git 排除檔案。目前 clone 已配置本機核發 ID 與開發外掛資料夾（皆排除於 Git）。先前 Card 實作已拆四筆 commit，最新 IPC 修正、外掛排除規則與實機驗收文件已另拆三筆本機 commit。分支及 v0.2.0 本機標籤尚未推送，未合併 main。實機助手、MVP CLI 已結束，配對碼已撤銷；新工作階段會啟動自己的 listener。
+未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。原電腦曾取得 Figma 核發 ID 並存放於 Git 排除檔案。目前 clone 已配置本機核發 ID 與開發外掛資料夾（皆排除於 Git）。先前 Card 實作已拆四筆 commit，最新 IPC 修正、外掛排除規則與實機驗收文件已另拆三筆本機 commit。分支及 v0.2.0 本機標籤尚未推送，未合併 main。v0.2.0 實機助手、MVP CLI 已結束。v0.3.0 目前 Codex 專案對話直接配對；下一工作階段需重新配對。
 
 詳細驗證方式及 T001–T012 的最終證據見 [開發筆記](DEV_NOTES.md)。T012 的遺失回應是驗收助手刻意捨棄回應的模擬情境，實際副本建立、重送及回讀均在 Figma Desktop 驗證。正式 Codex CLI 與驗收助手均已結束，使用下一次工作階段需重新配對。

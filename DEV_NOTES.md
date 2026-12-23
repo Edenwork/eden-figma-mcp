@@ -260,3 +260,37 @@ npm run test:live（取得本機回環權限）成功啟動 stdio MCP SDK 驗收
 - CLI 輸入 /exit 正常退出。此輪未修改程式碼，沿用既有自動測試與核心實機驗收證據。下次由新 Codex 桌面專案工作階段重新啟動 MCP 並配對。
 
 - 依使用者授權，核對 git status、git diff --check、git check-ignore，將 HANDOFF.md 和 DEV_NOTES.md 單獨提交。標籤 v0.2.0 保留在已驗收的版本 Commit；本機 MCP 設定、配對資訊及開發外掛均受 Git 排除。
+
+
+## v0.3.0 第一階段開發
+
+從 7414703 的乾淨 feat/v0.2.0 基線以 git switch -c codex/v0.3.0 建立本機分支，前兩版標籤保留。
+
+- npm run typecheck：最終通過。新增 absoluteRenderBounds 檢查時初次 TypeScript 回報 StickyNode 不含該屬性，以 in 判斷後通過。
+- node --test tests/organize.test.mjs：4/4。智慧命名、巢狀兩方向、Fill、字型載入、取消、逾期、深層文字變更、占用、斷線、驗證失敗清理；均為畫布替身。
+- npm test（需本機 loopback 核可）：11/11，包含 v0.1.0/v0.2.0 原有回歸、六工具 MCP/WebSocket、IPC 檢查。node --check scripts/live-test.mjs、git diff --check 通過。
+- npm run plugin:install -- "Eden Figma MCP" 成功更新本機開發外掛，核發 ID 仍排除 Git。
+- npm run test:live 成功啟動 SDK 驗收助手，列出六個工具，listener=true，初始 paired=false；實機需使用者配對。
+
+
+### v0.3.0 實機第一階段
+
+- SDK 驗收助手成功配對 0.3.0，原先選取由 Atlas Mini Pro 改選 Atlas Mini，外掛顯示 cancelled / STALE_SELECTION，原預覽確認按鈕收起。兩次查詢的執行請求曾被使用者拒絕；後續以畫布 UI 確認未新增，重新單選並提出新操作。
+- 既有虛構 Atlas Mini Pro：保留外層及按鈕兩個 Auto Layout，原有自訂名稱、中文文字與樣式均保持。核准後 applied，副本 420 × 358，六節點，sourceUnchanged=true、differences=[]。
+- 使用者以兩張既有虛構 Card 的複製品移除外層 Auto Layout，再包入普通父 Frame（844 × 358）。預覽推導外層 Horizontal、間距 64、零內距；兩個內層 Vertical、內距 24、間距 16，保留兩個既有按鈕排版。核准後 applied，實測 13 節點、三個新 Auto Layout、兩個既有保留；原尺寸與文字/樣式完整，sourceUnchanged=true、differences=[]。
+- 實際回讀外層第一張 Card Fixed 360 × 355；第二張 420 × 358，垂直 Fill。內層圖像及文字跨軸 Fill，標題及描述維持高度 Hug，既有按鈕自有排版保留。
+- 使用者首次在另一份測試 Frame 改名，選中無改名的副本；預覽無命名變更，因此取消該操作。重啟工作階段後，Codex 桌面直接提供六個自製 MCP 工具（不再需要 SDK 助手中轉），get_status 實際 listener=true、paired=true、pluginVersion=0.3.0。
+- 透過目前 Codex 對話直接提出智慧命名預覽：Frame 2 → Vertical Stack，保留全部五個既有 Auto Layout。核准後實際回讀 13 節點、改名符合、原稿不變、differences=[]；同 ID 同輸入重呼只返回同一個既有副本。測試資料均為虛構，未記錄實際節點 ID 或配對碼。
+
+
+### 縮放與拒絕實機驗收
+
+- 使用者僅將最新命名驗收副本的最外層高度從 358 改為 400。get_selection 實讀 844 × 400，Figma 右側面板第一個子 Frame 360 × 355（Fixed），第二個 420 × 400（垂直 Fill）。get_operation 實際回讀新高度、兩個幾何差異及 sourceUnchanged=true，表示後續人工修改偵測正常。
+- 選取第二個內層 Card，get_selection 可讀取單一 Frame，但 request_organize_copy 正確拒絕 UNSUPPORTED_LAYOUT（須為當頁頂層 Frame），無新增副本。
+- N001–N004 核心實機已完成；N005 實機命名、既有排版與縮放通過，Text 字級命名及不確定排列保留僅替身覆蓋；N006 實機改選、取消、越界來源及去重通過，其他故障變體僅替身覆蓋。更接近實際 Stitch 的去識別範例尚待提供。Figma 曾顯示待重新連線同步提示，本輪以本機實際畫布及自製 MCP 回讀作為證據。
+- 目前 Codex 專案已直接載入自製 MCP，不需另開 SDK 助手。本輪驗收階段未推送、發布或提交開發變更。
+
+
+### v0.3.0 第一階段 Git 提交
+
+依使用者授權核對 git status、git diff --check、git diff --cached --stat 及 git check-ignore。發現升版時鎖定檔誤改 forwarded 的套件版本及引用，復原兩處為 0.2.0，使用 JSON 比對確認與前一版完全一致（僅本專案版本升為 0.3.0）。重新執行 npm run typecheck 通過；node --test tests/organize.test.mjs tests/card.test.mjs tests/canvas.test.mjs tests/plugin-ipc.test.mjs 通過 10/10。完整 11/11 測試沿用前次驗收紀錄，本次未重新執行回環通訊整合測試。依 HANDOFF.md 的五組檔案明確暫存與提交，保留 v0.1.0、v0.2.0 標籤，不提交本機外掛、配對或 MCP 設定。

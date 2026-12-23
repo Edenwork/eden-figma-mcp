@@ -44,3 +44,10 @@ get_operation 的成功回傳範例。實作必須讀取畫布，禁止直接複
 維持上述四個工具，新增 `request_card`，接受帶預設值的完整 Card 規格、position、operationId 及選填 revisionOf。詳細輸入與驗收見 [V0.2.0.md](V0.2.0.md) 及 [共享 schema](src/shared/card.ts)。既有 `get_operation` 增加 cardPlan（預覽）及 card（實際量測），包含六個可編輯節點的幾何、填色、文字、尺寸模式與字型、框架與按鈕排版。讀回已在人工作業中替換的文字時省略內容並回報差異。
 
 Card 與垂直副本共用 operationId、單一待確認操作、120 秒失效、外掛核准與斷線清理。兩端配對版本同步為 0.2.0，封包格式 version 維持 1。
+
+
+## v0.3.0 擴充
+
+新增 request_organize_copy，輸入僅 selectionRef、operationId，來源限定目前頁面單選的受限頂層 Frame。回傳 organizePlan，包含副本位置、尺寸與名稱、預計命名變更、排版方向、內距、間距、子層順序、Fill 規則，以及保留排版的理由。路徑使用來源子層索引；UI 顯示一基索引供檢查。
+
+get_operation 回傳 organized，包含實際副本 ID、尺寸、節點數、改名結果及新 Auto Layout 的實測屬性，並附 sourceUnchanged 與 differences。原始文字及樣式快照只存在外掛記憶體。兩端配對版本升為 0.3.0，既有五工具契約保留。詳見 [V0.3.0.md](V0.3.0.md)。

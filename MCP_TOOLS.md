@@ -51,3 +51,9 @@ Card 與垂直副本共用 operationId、單一待確認操作、120 秒失效�
 新增 request_organize_copy，輸入僅 selectionRef、operationId，來源限定目前頁面單選的受限頂層 Frame。回傳 organizePlan，包含副本位置、尺寸與名稱、預計命名變更、排版方向、內距、間距、子層順序、Fill 規則，以及保留排版的理由。路徑使用來源子層索引；UI 顯示一基索引供檢查。
 
 get_operation 回傳 organized，包含實際副本 ID、尺寸、節點數、改名結果及新 Auto Layout 的實測屬性，並附 sourceUnchanged 與 differences。原始文字及樣式快照只存在外掛記憶體。兩端配對版本升為 0.3.0，既有五工具契約保留。詳見 [V0.3.0.md](V0.3.0.md)。
+
+### v0.3.0 第二階段擴充
+
+organizePlan.layouts 新增選填 alignment、convertGroup、spacers，retained 新增 GROUP_RETAINED。organized.layouts 新增對齊、群組轉換及透明間隔實測幾何。輸入及前版工具維持原契約。使用新版外掛必須重新啟動 MCP Server 以載入擴充 schema。
+
+第二階段對已配對回應的訊息上限擴充至 128 KiB，未配對訊息仍限制 16 KiB；來源上限 96 節點及 12 層。原始向量路徑與文字仍留在外掛內。

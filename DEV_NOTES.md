@@ -294,3 +294,41 @@ npm run test:live（取得本機回環權限）成功啟動 stdio MCP SDK 驗收
 ### v0.3.0 第一階段 Git 提交
 
 依使用者授權核對 git status、git diff --check、git diff --cached --stat 及 git check-ignore。發現升版時鎖定檔誤改 forwarded 的套件版本及引用，復原兩處為 0.2.0，使用 JSON 比對確認與前一版完全一致（僅本專案版本升為 0.3.0）。重新執行 npm run typecheck 通過；node --test tests/organize.test.mjs tests/card.test.mjs tests/canvas.test.mjs tests/plugin-ipc.test.mjs 通過 10/10。完整 11/11 測試沿用前次驗收紀錄，本次未重新執行回環通訊整合測試。依 HANDOFF.md 的五組檔案明確暫存與提交，保留 v0.1.0、v0.2.0 標籤，不提交本機外掛、配對或 MCP 設定。
+
+
+## v0.3.0 第二階段開發
+
+- 以 d4d3a3a 第一階段乾淨基線接續。擴充 Group、幾何對齊與非等距 Spacer，原有工具和依賴維持。
+- 初次 npm run typecheck 發現 UI 保留原因未含 GROUP_RETAINED；補上後通過。
+- node --test tests/organize.test.mjs：7/7（新增普通群組、非等距置中、複雜群組與不確定排列）。
+- npm run typecheck、npm run build、node --test tests/canvas.test.mjs tests/card.test.mjs tests/organize.test.mjs tests/plugin-ipc.test.mjs：13/13 通過。git diff --check 通過。
+- npm run plugin:install -- "Eden Figma MCP" 成功。現在 Codex 啟動的舊版 MCP 仍占用 38471 port，未重跑整合監聽測試，亦未用舊 Server 傳送新版寫入請求。必須重新啟動工作階段及外掛，待去識別 Stitch 實際來源與使用者配對。
+- 測試替身未模擬 Figma Group 自動邊界變化的所有實機情形；本次無 S001–S003 實機通過證據。已通知使用者準備匯入稿與重新連線。
+
+
+### 真實 Stitch 匯入稿初步驗收及容量修正
+
+- 使用者已重新載入並配對 0.3.0，於指定測試頁提供 PNG 及可編輯匯入稿。get_selection 成功讀取匯入根 Frame；request_organize_copy 回傳 UNSUPPORTED_LAYOUT（24 節點或五層上限），無畫布寫入。
+- 使用者另複製一個局部區塊。改選時 stale selection、選取內層時頂層限制均正確拒絕。再次選取頂層測試 Frame，仍回傳舊節點／深度限制。
+- 修正受限容量至 96 來源節點、12 層，輸出最多 192；支持向量、橢圓與線段留存及複製比對。旋轉葉節點、超界及零尺寸線段等會讓父層保留排列。配對前 JSON 仍限制 16 KiB，已配對回應允許 128 KiB。
+- npm run typecheck、npm run build、node --test tests/organize.test.mjs tests/card.test.mjs tests/canvas.test.mjs tests/plugin-ipc.test.mjs：14/14 通過。git diff --check、npm run plugin:install 通過。
+- 需重新啟動本機 Codex MCP Server 和外掛同時載入新規則。此次真實匯入稿驗收只確認安全拒絕，尚無實際轉換通過證據。未記錄設計稿實際節點資料。
+
+
+### 真實 Stitch 向量診斷追加
+
+- 新工作階段已配對 0.3.0，選取同一頂層測試副本；request_organize_copy 回傳通用 VERIFY_FAILED，無預覽或寫入。
+- 新增外掛內部讀取階段、節點類型與索引路徑診斷（不傳原始名稱或文字）。重新安裝及配對後，定位為匯入 VECTOR 的 vectorPaths 讀取失敗。
+- 改用 Figma 的 vectorNetwork 在本機序列化比對完整向量，限制每個向量的快照大小，保留原圖形；新增替身模拟原 vectorPaths getter 拋錯的回歸。npm run typecheck、npm run build、node --test tests/organize.test.mjs（8/8）、npm run plugin:install 通過。
+- 已通知使用者重新開啟新版外掛並配對；尚待真實向量讀回重測。未發送寫入或修改原稿。
+
+
+### 真實 Stitch 匯入稿最終回讀
+
+- vectorNetwork 同樣在實機讀取失敗；新增不可讀向量的本機 PNG 快照備援，保留直接父容器原排列，核准前重查及複製後比對，get_operation 再次比對。影像位元組僅存在外掛記憶體，最多 24 個不可讀向量、每張 1 MiB；不傳原始文字、圖像或實際節點 ID。
+- npm run typecheck、npm run build、node --test tests/organize.test.mjs tests/card.test.mjs tests/canvas.test.mjs tests/plugin-ipc.test.mjs：16/16 通過（增加不可讀向量的視覺比對及來源異動拒絕）。npm run plugin:install、git diff --check 通過。完整 WebSocket 整合測試仍待目前 Codex listener 釋放。
+- 使用者重開新版外掛並配對 0.3.0；真實 Stitch 獨立測試 Frame 成功預覽，15 項命名變更、13 項保留（12 個已有 Auto Layout、1 個單子層）。
+- 使用者核准後，get_operation 實機回讀 applied、23 節點、15 項命名符合、無新 Auto Layout、sourceUnchanged=true、differences=[]。表示真實匯入向量與文字成功保留。既有排版維持，因此無視覺改動是本案例預期行為。
+- S001 群組轉 Frame、S002 非等距轉換仍只有畫布替身測試；這份實際匯入稿既有排版已可用，沒有適合重組的區塊。使用者回報額度所剩不多，暫停額外實機操作；下一次需使用源自匯入稿、普通群組與非等距的獨立測試副本。
+
+- 依使用者授權核對 git status、git diff --check、git diff --cached --stat 及 git check-ignore，將第二階段分四筆本機提交。沿用 16/16 非監聽測試與真實匯入區塊回讀證據，本次暫停剩餘實機及完整 WebSocket 測試，待額度恢復再續。

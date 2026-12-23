@@ -1,6 +1,6 @@
 # 接手進度｜2026-12-23
 
-**目前階段：v0.3.0 第一階段智慧命名與巢狀 Auto Layout 核心實機已驗證，11/11 自動測試通過，前兩版工具及標籤保留。**
+**目前階段：v0.3.0 第二階段已完成真實 Stitch 匯入區塊命名與原稿保留驗收，16/16 非監聽測試通過；群組及非等距的獨立實機案例待續。**
 
 ## 已完成
 
@@ -54,8 +54,27 @@
 - [x] 使用者將最新整理副本的父 Frame 高度 358 → 400，第一張 Fixed Card 維持 355，第二張 Fill Card 變為 400；get_operation 正確偵測手動異動，來源保持不變。
 - [x] 實機改選失效、取消、同 ID 去重、子 Frame 越界拒絕；逾期、斷線、預覽後占用、字型失敗與清理仍只完成替身測試。
 - [x] 依使用者授權將 v0.3.0 第一階段規格、契約、外掛、測試及交接文件拆為五筆本機 Conventional Commits。
-- [ ] **下一個動作：以去識別的 Stitch 匯入或更接近實際使用的既有 Frame 擴大驗收，並根據結果規劃第二階段（群組、非等距或不規則排列的保守推論）。** 現有第一階段功能可先使用；保留實機與模擬測試區分。
+- [x] 第二階段擴充普通 Group 轉 Frame、保留複雜群組、置中/末端對齊、非等距透明間隔，以及匯入預設命名。完成三項新增畫布替身測試。
+- [x] 型別檢查、建置、13/13 非監聽自動測試通過；新版外掛已安裝。
+- [x] 使用者將真實 Stitch PNG 與匯入稿放在 Page 4。首頁及獨立子區塊均超出舊 24 節點／五層限制，未建立任何副本。
+- [x] 擴充至 96 來源節點／12 層，支援常見向量、橢圓、線段的保留；型別檢查、建置與 14/14 非監聽測試通過，外掛已更新。
+- [x] 重新啟動後實機分析回傳通用 VERIFY_FAILED；加入節點屬性診斷並確認真實匯入 Vector 的 vectorPaths 讀取失敗，改用 vectorNetwork，本機 8/8 整理測試通過。
+- [x] vectorNetwork 同樣不可讀，新增本機 PNG 快照備援及前後視覺驗證。16/16 非監聽測試通過。
+- [x] 真實 Stitch 區塊預覽及核准回讀成功，23 節點、15 項命名，保留 12 個既有 Auto Layout，原稿不變、無差異。
+- [x] 依使用者授權拆分第二階段功能修正、測試與實機驗收紀錄，共四筆本機 Conventional Commits。
+- [ ] **下一個動作：待額度恢復後，以含普通群組與非等距排列的獨立匯入測試副本完成 S001–S002 實機，並在 listener 釋放後重跑完整 WebSocket 整合測試。**
 
+
+### v0.3.0 第二階段 Commit
+
+- feat(protocol): 擴充 Stitch 整理契約與受限通訊容量
+  - src/shared/organize.ts、src/server/bridge.ts
+- feat(plugin): 支援群組、不規則排版與匯入向量備援
+  - src/plugin/{organize,canvas,main,ui}.ts
+- test(organize): 增加 Stitch 匯入與向量視覺比對測試
+  - tests/{organize,plugin-ipc}.test.mjs
+- docs(handoff): 記錄 v0.3.0 第二階段實機結果與待測項目
+  - CHANGELOG.md、DEV_NOTES.md、HANDOFF.md、MCP_TOOLS.md、V0.3.0.md
 
 ### v0.3.0 第一階段 Commit
 

@@ -7,7 +7,7 @@ import { pluginVersion, pair, request, response, selection, operation, EdenError
 
 export class Bridge {
   private http = createServer((_, res) => { res.writeHead(404); res.end(); });
-  private ws = new WebSocketServer({ noServer: true, maxPayload: 16384 });
+  private ws = new WebSocketServer({ noServer: true, maxPayload: 131072 });
   private client?: WebSocket;
   private code?: ReturnType<typeof newPairing>;
   private failures = 0;
@@ -37,6 +37,8 @@ export class Bridge {
     const timeout = setTimeout(() => { if (ws !== this.client) ws.close(1008); }, 5000);
     ws.on("error", () => ws.terminate());
     ws.on("message", raw => {
+      const bytes = Array.isArray(raw) ? raw.reduce((total, part) => total + part.byteLength, 0) : raw.byteLength;
+      if (ws !== this.client && bytes > 16384) { ws.close(1008); return; }
       let value: unknown;
       try { value = JSON.parse(raw.toString()); } catch { ws.close(1008); return; }
       if (ws !== this.client) {

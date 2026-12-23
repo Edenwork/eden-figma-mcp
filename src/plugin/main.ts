@@ -23,12 +23,13 @@ figma.ui.onmessage = raw => {
   if (message.type === "connected") { canvas.reset(); connected = true; send({ type:"canvas_ready" }); summary(); return; }
   if (message.type === "disconnected") { connected = false; canvas.reset(); return; }
   if (!connected) return;
-  if (message.type === "decision") { canvas.decide(message.operationId,message.approve); return; }
+  if (message.type === "decision") { void canvas.decide(message.operationId,message.approve); return; }
   const req = message.message;
   try {
     let data;
     if (req.type === "get_selection") data = canvas.selection();
     else if (req.type === "request_vertical_copy") data = canvas.request(req.payload.selectionRef,req.payload.operationId);
+    else if (req.type === "request_card") data = canvas.requestCard(req.payload);
     else data = canvas.get(req.payload.operationId);
     send({ type:"response", message:{ version:1,requestId:req.requestId,type:"response",payload:{ok:true,data} } });
   } catch(error) {

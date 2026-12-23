@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { endpoint, request, response, paired, selection, operation } from "../shared/protocol.js";
+import { pluginVersion, endpoint, request, response, paired, selection, operation } from "../shared/protocol.js";
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const code = el<HTMLInputElement>("code");
 const status = el("status"), pairing = el("pairing"), disconnect = el<HTMLButtonElement>("disconnect");
@@ -20,7 +20,7 @@ el("connect").onclick = () => {
   pairingId = String(Date.now());
   const ws = new WebSocket(endpoint); socket = ws;
   status.textContent = "連線中…"; pairing.hidden = true;
-  ws.onopen = () => ws.send(JSON.stringify({version:1,requestId:pairingId,type:"pair",payload:{code:secret,pluginVersion:"0.1.0"}}));
+  ws.onopen = () => ws.send(JSON.stringify({version:1,requestId:pairingId,type:"pair",payload:{code:secret,pluginVersion:pluginVersion}}));
   ws.onmessage = event => {
     let value: unknown;
     try { value = JSON.parse(event.data); } catch { ws.close(); return; }
@@ -66,9 +66,12 @@ window.onmessage = event => {
     operationId = op?.state === "pending" ? op.operationId : undefined;
     approve.hidden = cancel.hidden = !operationId;
     const p = op?.plan;
-    preview.textContent = op?.state === "pending" && p
+    const card = op?.cardPlan;
+    preview.textContent = op?.state === "pending" && card
+      ? `Card：${card.card.name}\n${card.revisionOf ? "修訂操作：" + card.revisionOf : "新建"}\n位置：(${card.position.x}, ${card.position.y})\n標題：${card.card.title}\n描述：${card.card.description}\n按鈕：${card.card.buttonText}\n框架 Fixed / Hug，${card.card.width} px\n圖片 Fill / Fixed，${card.card.imageHeight} px\n文字 Fill / Hug，按鈕 ${card.card.buttonWidth} / Hug\n間距 ${card.card.gap}，內距 ${card.card.padding}，圓角 ${card.card.radius}\n背景 ${card.card.background}，圖片 ${card.card.imageColor}\n文字 ${card.card.textColor}，按鈕 ${card.card.buttonColor}，標籤 ${card.card.buttonTextColor}\n保留高度 ${card.reservedHeight} px，120 秒內確認`
+      : op?.state === "pending" && p
       ? `來源：${p.source}\n副本：${p.name}\n位置：(${p.x}, ${p.y})\n垂直排列　${p.width} × ${p.height}\n間距 16　四邊內距 16\n120 秒內確認`
-      : op ? `${op.state}\n${op.error?.message ?? ""}\n${op.differences?.join("\n") ?? ""}` : "";
+      : op ? `${op.state}\n${op.card ? `\n${op.card.frame.width} × ${op.card.frame.height}\n${op.card.frame.horizontal} / ${op.card.frame.vertical}\n按鈕 ${op.card.button.horizontal} / ${op.card.button.vertical}` : ""}\n${op.error?.message ?? ""}\n${op.differences?.join("\n") ?? ""}` : "";
   }
 };
 function decide(approved: boolean) {

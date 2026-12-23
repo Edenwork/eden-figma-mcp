@@ -1,4 +1,6 @@
 import { EdenError, errorInfo, type Operation, type Plan } from "../shared/protocol.js";
+import { type CardInput, type CardPlan } from "../shared/card.js";
+import { buildCard, cardFont, cardSnapshot, cardNodeIds, readCard, cardDifferences } from "./card.js";
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 const fail = (code: string, message: string): never => { throw new EdenError(code, message); };
 function selected(): FrameNode {
@@ -46,16 +48,32 @@ function createPlan(frame: FrameNode): Plan {
   checkSpace(plan, frame.id);
   return plan;
 }
-function checkSpace(plan: Plan, ignoreId: string) {
+function checkSpace(plan: { x: number; y: number; width: number; height: number }, ignoreId?: string) {
   for (const node of figma.currentPage.children) {
     if (node.id === ignoreId) continue;
     const bounds = node.absoluteBoundingBox;
     if (bounds && bounds.x < plan.x+plan.width && bounds.x+bounds.width > plan.x &&
         bounds.y < plan.y+plan.height && bounds.y+bounds.height > plan.y)
-      fail("TARGET_OCCUPIED", "右側目標區域已被占用。");
+      fail("TARGET_OCCUPIED", "目標區域已被占用。");
   }
 }
-type RecordEntry = { input: string; source: FrameNode; original: string; operation: Operation; expires: number; copy?: FrameNode };
+type BaseEntry = { input: string; operation: Operation; expires: number; copy?: FrameNode };
+type VerticalEntry = BaseEntry & { kind: "vertical"; source: FrameNode; original: string };
+type CardEntry = BaseEntry & { kind: "card"; page: PageNode; selection: string; source?: FrameNode; original?: string; sourceIds?: string[]; approving?: boolean; generatedIds?: string[] };
+type RecordEntry = VerticalEntry | CardEntry;
+function selectionIds() { return JSON.stringify(figma.currentPage.selection.map(node => node.id).sort()); }
+function cardSourceUnchanged(entry: CardEntry): boolean {
+  const source = entry.source;
+  if (!source || source.removed || source.parent !== entry.page) return false;
+  try {
+    return JSON.stringify(cardNodeIds(source)) === JSON.stringify(entry.sourceIds) && cardSnapshot(source) === entry.original;
+  } catch {
+    return false;
+  }
+}
+function cardSpace(plan: CardPlan) {
+  checkSpace({ ...plan.position, width: plan.card.width, height: plan.reservedHeight });
+}
 export class CanvasSession {
   private ref?: { id: string; frame: FrameNode; snapshot: string };
   private sequence = 0;
@@ -72,6 +90,13 @@ export class CanvasSession {
     if (entry.operation.state !== "pending") return;
     try {
       if (Date.now() >= entry.expires) throw new EdenError("TIMEOUT", "預覽已逾期");
+      if (entry.kind === "card") {
+        if (figma.currentPage !== entry.page || selectionIds() !== entry.selection ||
+            (entry.source && !cardSourceUnchanged(entry)))
+          throw new EdenError("STALE_SELECTION", "頁面、選取或修訂來源已變更");
+        cardSpace(entry.operation.cardPlan!);
+        return;
+      }
       if (selected().id !== entry.source.id || snapshot(entry.source) !== entry.original) throw new EdenError("STALE_SELECTION","來源或選取已變更");
       checkSpace(entry.operation.plan!, entry.source.id);
     } catch(error) {
@@ -83,7 +108,7 @@ export class CanvasSession {
   request(selectionRef: string, operationId: string): Operation {
     const existing = this.entries.get(operationId);
     if (existing) {
-      if (existing.input !== selectionRef) return fail("CONFLICT","此操作 ID 已用於另一個選取。");
+      if (existing.kind !== "vertical" || existing.input !== selectionRef) return fail("CONFLICT","此操作 ID 已用於另一個選取。");
       return this.get(operationId);
     }
     this.checkPending();
@@ -92,9 +117,73 @@ export class CanvasSession {
       return fail("STALE_SELECTION","選取快照已失效，請重新讀取。");
     const frame = this.ref.frame;
     const operation: Operation = { operationId, state:"pending", plan:createPlan(frame) };
-    const entry = { input:selectionRef, source:frame, original:this.ref.snapshot, operation, expires:Date.now()+120000 };
+    const entry: VerticalEntry = { kind:"vertical", input:selectionRef, source:frame, original:this.ref.snapshot, operation, expires:Date.now()+120000 };
     this.entries.set(operationId,entry); this.notify(operation);
     return operation;
+  }
+  requestCard(input: CardInput): Operation {
+    const serialized = JSON.stringify(input);
+    const existing = this.entries.get(input.operationId);
+    if (existing) {
+      if (existing.kind !== "card" || existing.input !== serialized) return fail("CONFLICT", "此操作 ID 已用於其他輸入。");
+      return this.get(input.operationId);
+    }
+    this.checkPending();
+    if ([...this.entries.values()].some(entry => entry.operation.state === "pending")) return fail("CONFLICT", "已有待確認操作。");
+    let source: FrameNode | undefined;
+    if (input.revisionOf) {
+      const previous = this.entries.get(input.revisionOf);
+      if (previous?.kind !== "card" || previous.operation.state !== "applied" ||
+          !previous.copy || previous.copy.removed || previous.page !== figma.currentPage ||
+          previous.copy.parent !== figma.currentPage)
+        return fail("STALE_SELECTION", "修訂來源須為本次配對且位於目前頁面的已建立 Card。");
+      if (JSON.stringify(cardNodeIds(previous.copy)) !== JSON.stringify(previous.generatedIds))
+        return fail("STALE_SELECTION", "修訂來源已替換節點。");
+      source = previous.copy;
+    }
+    const plan: CardPlan = { position: input.position, card: input.card, revisionOf: input.revisionOf, reservedHeight: 1200 };
+    cardSpace(plan);
+    const operation: Operation = { operationId: input.operationId, state: "pending", cardPlan: plan };
+    const entry: CardEntry = { kind: "card", input: serialized, operation, expires: Date.now() + 120000,
+      page: figma.currentPage, selection: selectionIds(), source, sourceIds: source && cardNodeIds(source), original: source && cardSnapshot(source) };
+    this.entries.set(input.operationId, entry);
+    this.notify(operation);
+    return operation;
+  }
+  private async approveCard(entry: CardEntry) {
+    if (entry.approving) return;
+    entry.approving = true;
+    const operationId = entry.operation.operationId;
+    const created: SceneNode[] = [];
+    try {
+      await figma.loadFontAsync(cardFont);
+      if (this.entries.get(operationId) !== entry) return;
+      this.current(entry);
+      if (entry.operation.state !== "pending") return;
+      entry.operation.state = "failed";
+      const root = figma.createFrame();
+      created.push(root);
+      entry.copy = root;
+      buildCard(root, entry.operation.cardPlan!, node => created.push(node));
+      entry.generatedIds = created.map(node => node.id);
+      const differences = cardDifferences(readCard(root), entry.operation.cardPlan!);
+      if (entry.source && !cardSourceUnchanged(entry)) differences.push("修訂來源已變更");
+      if (differences.length) {
+        entry.operation.differences = differences;
+        throw new EdenError("VERIFY_FAILED", "Card 實際量測與預覽不符");
+      }
+      entry.operation.state = "applied";
+    } catch (error) {
+      if (this.entries.get(operationId) !== entry) return;
+      this.current(entry);
+      if (!["pending", "failed"].includes(entry.operation.state)) return;
+      entry.operation = { ...entry.operation, state: "failed", error: errorInfo(error) };
+      for (const node of created.reverse()) {
+        try { if (!node.removed) node.remove(); }
+        catch { entry.operation.state = "unknown"; }
+      }
+    }
+    if (this.entries.get(operationId) === entry) this.notify(this.get(operationId));
   }
   decide(operationId: string, approve: boolean) {
     const entry = this.entries.get(operationId);
@@ -104,6 +193,7 @@ export class CanvasSession {
     if (!approve) {
       entry.operation = { ...entry.operation,state:"cancelled" }; this.notify(entry.operation); return;
     }
+    if (entry.kind === "card") return this.approveCard(entry);
     // Consume approval before cloning; only this newly created reference may be removed.
     entry.operation.state = "failed";
     try {
@@ -137,6 +227,28 @@ export class CanvasSession {
     this.current(entry);
     if (entry.operation.state !== "applied" || !entry.copy) return entry.operation;
     const copy = entry.copy;
+    if (entry.kind === "card") {
+      if (copy.removed || copy.parent !== figma.currentPage || entry.page !== figma.currentPage)
+        return { operationId, state: "unknown" };
+      try {
+        if (JSON.stringify(cardNodeIds(copy)) !== JSON.stringify(entry.generatedIds))
+          throw new EdenError("VERIFY_FAILED", "Card 節點已替換");
+        const card = readCard(copy);
+        const differences = cardDifferences(card, entry.operation.cardPlan!);
+        const sourceUnchanged = entry.source ? cardSourceUnchanged(entry) : undefined;
+        if (sourceUnchanged === false) differences.push("修訂來源已變更");
+        const spec = entry.operation.cardPlan!.card;
+        for (const [node, expected] of [[card.title, spec.title], [card.description, spec.description], [card.buttonLabel, spec.buttonText]] as const) {
+          if (node.text !== expected) {
+            delete node.text;
+            differences.push("文字節點已變更");
+          }
+        }
+        return { ...entry.operation, card, sourceUnchanged, differences };
+      } catch (error) {
+        return { ...entry.operation, differences: ["Card 結構無法回讀"], error: errorInfo(error) };
+      }
+    }
     if (copy.removed || entry.source.removed || copy.parent !== figma.currentPage) return { operationId,state:"unknown" };
     const differences: string[] = [];
     const sourceUnchanged = snapshot(entry.source) === entry.original;

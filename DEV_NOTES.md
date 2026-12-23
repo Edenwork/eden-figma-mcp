@@ -246,3 +246,17 @@ npm run test:live（取得本機回環權限）成功啟動 stdio MCP SDK 驗收
 ### 實機驗收後 Git 提交
 
 依使用者要求，執行 git status --short --branch、git diff --cached --stat、git diff --check 及 git check-ignore 核對本輪變更及本機外掛排除規則，確認初始無已暫存變更。依 HANDOFF.md 的三組檔案分別執行 git add 與 git commit，沿用已驗證的 7/7 自動測試及 C001–C006 核心實機結果；未修改程式碼或測試內容、未推送。
+
+
+### 本機 v0.2.0 標籤與自然語言 MVP 實機驗收
+
+- 單獨建立 annotated tag v0.2.0，指向 b6ae85b（先前 C001–C006 核心實機驗收 Commit），git rev-parse v0.2.0^{commit} 驗證成功。未推送、未合併 main。
+- 建立專案 .codex/config.toml 的 mcp_servers.eden_figma，指定本機 Node v22.16.0 及 dist/server/index.js 絕對路徑；初次 Python 版本缺少 tomllib，改以確認目標不存在後的獨占建立方式成功。既有全域設定保持原樣，.git/info/exclude 加入 /.codex/config.toml；git check-ignore 核對通過。
+- codex mcp get eden_figma 回報 enabled=true、transport=stdio、實際 command/args 正確。現有桌面對話工具清單尚未載入新 server，需新工作階段載入。
+- 在專案根目錄執行 codex --no-alt-screen -s read-only，沒有再傳入一次性 MCP 參數；互動式 CLI 實際 get_status 回傳 listener=true、paired=true、pluginVersion=0.2.0。使用者在 Figma 外掛完成配對與兩次核准。
+- MVP 第一段自然語言要求：製作虛構 AI 模型介紹卡片、360 px、圓角 16、淺紫圖片區、紫底白字 Fill 按鈕。Codex 自行轉換成受限 request_card 契約並提出預覽，採內距 24、間距 16、圖片高 160；使用者核准後 state=applied，實際回讀 360 × 355、六個可編輯節點，中文文案與排版正確，differences=[]。
+- 第二段自然語言要求：修訂為 420 px 寬、圖片高度 180、中文描述與按鈕文案更新、綠底白字 Hug 按鈕，原稿保留，右側空白 64 px。Codex 先查詢原卡片應用結果，再以 revisionOf 提出預覽，位置 (424, 0)；使用者核准後 state=applied，實測 420 × 358、圖片 372 × 180、按鈕 80 × 41 Hug/Hug、內距 24、間距 16，sourceUnchanged=true、differences=[]。
+- Figma Desktop Page 3 的圖層清單目視核對為兩張 Card，外掛顯示 applied。此案例證實已安裝專案 MCP 由 Codex 讀取設定啟動，具備自然語言建立、修訂及回讀流程。測試使用虛構內容，未記錄實際節點 ID、配對碼或設計稿。
+- CLI 輸入 /exit 正常退出。此輪未修改程式碼，沿用既有自動測試與核心實機驗收證據。下次由新 Codex 桌面專案工作階段重新啟動 MCP 並配對。
+
+- 依使用者授權，核對 git status、git diff --check、git check-ignore，將 HANDOFF.md 和 DEV_NOTES.md 單獨提交。標籤 v0.2.0 保留在已驗收的版本 Commit；本機 MCP 設定、配對資訊及開發外掛均受 Git 排除。

@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
 import { clearPairing, newPairing } from "./pair-file.js";
-import { pair, request, response, selection, operation, EdenError, type Command } from "../shared/protocol.js";
+import { pluginVersion, pair, request, response, selection, operation, EdenError, type Command } from "../shared/protocol.js";
 
 export class Bridge {
   private http = createServer((_, res) => { res.writeHead(404); res.end(); });
@@ -31,7 +31,7 @@ export class Bridge {
     }, 1000);
   }
   private rotate() { this.code = newPairing(); this.failures = 0; }
-  status() { return { listener: this.http.listening, paired: !!this.client, pluginVersion: this.client ? "0.1.0" : null }; }
+  status() { return { listener: this.http.listening, paired: !!this.client, pluginVersion: this.client ? pluginVersion : null }; }
   private accept(ws: WebSocket) {
     this.sockets.add(ws);
     const timeout = setTimeout(() => { if (ws !== this.client) ws.close(1008); }, 5000);

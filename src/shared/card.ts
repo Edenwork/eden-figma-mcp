@@ -39,13 +39,16 @@ const nodeMeasurement = z.strictObject({
   id: identifier, name: z.string(), type: z.enum(["FRAME","RECTANGLE","TEXT"]),
   x: z.number(), y: z.number(), width: z.number(), height: z.number(),
   horizontal: sizing, vertical: sizing, text: z.string().optional(),
-  fill: z.string().optional()
+  fill: z.string().optional(),
+  fontName: z.strictObject({ family: z.string(), style: z.string() }).optional(),
+  fontSize: z.number().optional(), textAutoResize: z.string().optional()
 });
 export const cardMeasurement = z.strictObject({
   frame: nodeMeasurement, image: nodeMeasurement, title: nodeMeasurement,
   description: nodeMeasurement, button: nodeMeasurement, buttonLabel: nodeMeasurement,
   layoutMode: z.string(), padding: z.array(z.number()).length(4), gap: z.number(),
-  radius: z.number()
+  radius: z.number(),
+  buttonLayoutMode: z.string(), buttonPadding: z.array(z.number()).length(4), buttonGap: z.number()
 });
 export type CardInput = z.infer<typeof cardInput>;
 export type CardPlan = z.infer<typeof cardPlan>;

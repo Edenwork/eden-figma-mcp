@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { cardInput, cardPlan, cardMeasurement } from "./card.js";
 
 // Figma runs main in a restricted JavaScript sandbox. Avoid generated validators.
 z.config({ jitless: true });
 
 export const version = 1;
+export const pluginVersion = "0.2.0";
 export const endpoint = "ws://localhost:38471/eden";
 export const id = z.string().min(1).max(128);
 export const empty = z.strictObject({});
@@ -12,6 +14,7 @@ export const operationInput = z.strictObject({ operationId: id });
 export const commands = {
   get_selection: empty,
   request_vertical_copy: copyInput,
+  request_card: cardInput,
   get_operation: operationInput
 };
 export type Command = keyof typeof commands;
@@ -19,10 +22,11 @@ const header = { version: z.literal(1), requestId: id };
 export const request = z.discriminatedUnion("type", [
   z.strictObject({ ...header, type: z.literal("get_selection"), payload: empty }),
   z.strictObject({ ...header, type: z.literal("request_vertical_copy"), payload: copyInput }),
+  z.strictObject({ ...header, type: z.literal("request_card"), payload: cardInput }),
   z.strictObject({ ...header, type: z.literal("get_operation"), payload: operationInput })
 ]);
 export const pair = z.strictObject({
-  ...header, type: z.literal("pair"), payload: z.strictObject({ code: z.string().regex(/^\d{8}$/), pluginVersion: z.literal("0.1.0") })
+  ...header, type: z.literal("pair"), payload: z.strictObject({ code: z.string().regex(/^\d{8}$/), pluginVersion: z.literal(pluginVersion) })
 });
 export const errorData = z.strictObject({ code: z.string(), message: z.string(), nextAction: z.string() });
 const point = z.tuple([z.number(), z.number()]);
@@ -42,7 +46,7 @@ export const measurement = z.strictObject({
 });
 export const operation = z.strictObject({
   operationId: id, state: z.enum(["pending","applied","cancelled","expired","failed","unknown"]),
-  plan: plan.optional(), sourceUnchanged: z.boolean().optional(), copy: measurement.optional(),
+  plan: plan.optional(), cardPlan: cardPlan.optional(), card: cardMeasurement.optional(), sourceUnchanged: z.boolean().optional(), copy: measurement.optional(),
   differences: z.array(z.string()).optional(), error: errorData.optional()
 });
 export const response = z.strictObject({

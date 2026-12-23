@@ -194,3 +194,55 @@ Source 復原為 320 × 160，送出預覽 pending。使用者關閉並重開真
 ### 本機 Git 提交
 
 依使用者要求，先執行 `git status --short --branch`、`git diff --check`、`git diff --cached --stat` 與 `git ls-files --others --exclude-standard`，確認起始無 staged 變更、diff 無空白錯誤。依 HANDOFF.md 分組執行 `git add -- <分組檔案>` 與 `git commit -m <文案>`，將本輪已驗證的變更拆成四筆 commit。程式碼與測試內容沿用本輪 7/7 通過的結果。C001–C006 仍待真實 Figma 驗收。
+
+
+### 另一台 Mac 的外掛安裝
+
+使用者已建立 Eden Figma MCP 開發外掛資料夾。讀取其 manifest 核發 ID 並寫入 plugin-id.txt，新增該資料夾至 .gitignore。已執行 npm run build、npm run plugin:install -- "Eden Figma MCP"，核對登錄 ID、入口路徑、main/UI 建置產物一致及原始 manifest 備份存在。git check-ignore 確認 ID 與外掛資料夾受到排除。
+
+npm run test:live（取得本機回環權限）成功啟動 stdio MCP SDK 驗收助手，列出五個工具且 listener=true，初始 paired=false。等待使用者重新開啟 Figma 外掛及配對。此結果為 SDK 實機助手啟動證據，C001 尚待正式 Codex CLI 及配對驗證。
+
+
+### 第一輪真實 Card 驗收與回讀修正
+
+- 0.2.0 已成功配對，SDK status 回報 listener=true、paired=true、pluginVersion=0.2.0。
+- 首次在有節點的區域提出 (0,0) 新建，正確回報 TARGET_OCCUPIED；使用者切至空白測試頁後，新操作回傳 pending。
+- 真實畫布經使用者在外掛確認，建立一張 320 × 294 Sample Card；get_selection 與 Figma 右側面板均可讀取四個直接子層，圖層列顯示完整六節點，框架垂直 Hug、間距 12、內距 16、圓角 12。
+- get_operation 兩次逾時，外掛 UI 仍顯示舊預覽，連線和 get_selection 正常。確認畫布確有一張 Card，未重送該寫入。
+- 回讀通訊修正：將文字字型轉成明確 family/style，main 經 JSON 邊界轉換並驗證操作回應；不符 schema 時回報可判讀的欄位錯誤。此為針對可能的 native object/IPC 序列化問題的修正，實際根因待重測確認。
+- node --test tests/card.test.mjs 3/3、npm run typecheck、npm test 最終 7/7 通過。已重新安裝外掛並啟動驗收助手，等待重新配對及以獨立的新操作重測。
+
+
+### 回讀修正後的 Figma Desktop 真實結果
+
+- 重新配對成功；新獨立操作於 (500,0) 核准後回傳 applied、differences=[]。
+- 真實 Card 320 × 294，框架 Fixed/Hug；圖片 288 × 144 Fill/Fixed；標題 288 × 24、描述 288 × 17 皆 Fill/Hug；按鈕 288 × 41 Fill/Hug、標籤 50 × 17 Hug/Hug。字型均 Inter Regular；框架四邊 16、間距 12、圓角 12。
+- 同配對的修訂於 (1000,0) 核准後回傳 applied、sourceUnchanged=true、differences=[]。框架 400 × 330 Fixed/Hug，圖片 368 × 180 Fill/Fixed；按鈕 95 × 41 Hug/Hug；背景與文案、按鈕綠色均符合完整修訂規格。
+- repeat 同一修訂操作回傳同一 Frame 及六個節點的 ID，sourceUnchanged=true、differences=[]。Figma 圖層列核對為三張 Card（第一次回讀失敗但已建立的樣本、第二張讀回成功的樣本、修訂副本）；未出現第四張。右側面板與外掛皆顯示修訂版 400 × 330、垂直 Auto Layout、間距 12、內距 16、圓角 12。
+- 新操作在 (1600,0) 預覽後改變選取，回傳 cancelled / STALE_SELECTION；再次新操作由外掛按取消，回傳 cancelled，未建立新節點。
+- 此次實機使用 SDK 驗收助手。正式 Codex CLI 的五工具驗收仍待 C001。
+
+
+### 最終 C001–C006 實機驗收結果
+
+- 逾期測試保持選取及畫布 120 秒後，get_operation 回傳 expired / TIMEOUT；未建立節點。
+- 待確認操作斷線時，Figma 外掛清除預覽與核准按鈕。再次配對後 get_operation 針對舊操作回傳 unknown，新選取摘要可讀取。C006 的位置占用已在請求時以真實既有阻擋驗證，預覽後放入阻擋物的變體只有替身證據。
+- 斷線重連後檢視 Figma 左側圖層，仍為三張 Card。右側面板實際檢查原版圖片 288 × 144 Fill/Fixed、修訂按鈕 95 × 41 Hug/Hug，符合回讀。C002–C006 核心條件通過。
+- SDK 助手輸入 quit 結束。正式 Codex CLI 以一次性 -c mcp_servers.eden_figma.command、-c mcp_servers.eden_figma.args 指定本機 Node 與 dist/server/index.js。先用 codex exec --ephemeral --no-subagents -s read-only 列出五工具，但 get_status 被非互動環境取消（interactive approval is unavailable in exec mode），該次配對碼隨程序結束撤銷。
+- 改用 codex --no-alt-screen -s read-only 並沿用上述一次性設定。互動式工具核可選擇本次 Allow，使用者重新配對後，實際 get_status 回傳 listener=true、paired=true、pluginVersion=0.2.0。C001 通過。
+- CLI 輸入 /exit 正常結束；再次使用時需重新啟動並配對。未修改全域 MCP 設定、未發布外掛、未提交配對資料或實際節點 ID。
+
+| 編號 | 本輪實機結果 |
+|---|---|
+| C001 | 通過，正式 Codex 確認五工具與配對 |
+| C002 | 通過，外掛顯示 pending，核准前未增加節點 |
+| C003 | 通過，真實畫布六個可編輯節點 |
+| C004 | 通過，Figma 實際幾何及模式與 get_operation 一致 |
+| C005 | 通過，修訂內容與樣式均正確，sourceUnchanged=true |
+| C006 | 核心條件通過，真實實測取消、改選、逾期、初始占用、斷線與去重；預覽後移入阻擋物變體由替身覆蓋 |
+
+型別檢查與自動測試 7/7 的結果未變；尚未重跑 v0.1.0 T001–T012 真實畫布基線。最新 IPC 修正和驗收文檔經使用者授權拆為本機提交。
+
+### 實機驗收後 Git 提交
+
+依使用者要求，執行 git status --short --branch、git diff --cached --stat、git diff --check 及 git check-ignore 核對本輪變更及本機外掛排除規則，確認初始無已暫存變更。依 HANDOFF.md 的三組檔案分別執行 git add 與 git commit，沿用已驗證的 7/7 自動測試及 C001–C006 核心實機結果；未修改程式碼或測試內容、未推送。

@@ -1,6 +1,6 @@
 # 接手進度｜2026-12-23
 
-**目前階段：v0.1.0 已完成驗收；v0.2.0 Card 建立與修訂已接入 MCP Server 及 Figma 外掛，型別檢查與 7 項自動測試通過，待真實 Figma Desktop 驗收 C001–C006。**
+**目前階段：v0.2.0 Card 建立與修訂已完成 C001–C006 核心實機驗收，回讀修正後型別檢查及自動測試 7/7 通過。**
 
 ## 已完成
 
@@ -31,10 +31,13 @@
 - [x] 接入 request_card、get_operation Card 回讀、跨工具去重、單一待確認、0.2.0 兩端配對。
 - [x] 建立可編輯 Card、字型非同步載入後重新核對、修訂副本、預覽與實際量測、失敗清理。
 - [x] 自動測試 7/7（既有四項回歸、三項 Card 畫布替身測試），更新實機驗收助手。
-- [ ] **下一個動作：在本機 Figma 空白 Design 檔案中建立具有 UI 的 Development plugin。** 本 clone 未有 plugin-id.txt 或已登錄外掛資料夾。取得核發 ID 後填入 Git 排除的 plugin-id.txt，再依 README 建置並匯入或更新既有外掛。
-- [ ] 以本機 Codex 啟動專案 MCP，確認五個工具及配對，執行 [V0.2.0.md](V0.2.0.md) 的 C001–C006 真實畫布案例。外掛內人工確認每筆寫入；記錄實機結果再更新版本狀態。
+- [x] 取得本機 Figma 核發 ID，寫入 Git 排除的 plugin-id.txt。已更新 Development plugin 資料夾 Eden Figma MCP，並核對 manifest、main、UI 與原 manifest 備份。
+- [x] SDK 實機助手成功配對。首次 Card 確已建立但回讀逾時，修正 native 字型物件與 JSON IPC 邊界，重新建置安裝後實際建立及修訂回讀無差異。
+- [x] C002–C006 核心畫布案例通過；三張虛構 Card（含第一次的測試樣本）數量一致，同 ID 去重、取消、改選、逾期、斷線重連及初始目標占用均實測。預覽後移入阻擋物的變體另由替身驗證。
+- [x] C001 正式互動式 Codex CLI 列出五個工具並實際呼叫 get_status，回傳 listener=true、paired=true、pluginVersion=0.2.0。
 - [x] 依使用者授權將本輪變更拆為四筆本機 Conventional Commits。
-- [ ] 完成實機驗收後再決定版本標籤與合併。
+- [x] 依使用者授權將 IPC 回讀修正、本機外掛排除規則及實機驗收紀錄拆為三筆本機 Conventional Commits。
+- [ ] **下一個動作：由使用者決定 v0.2.0 版本標籤、合併及推送。**
 
 ### 本輪 Commit
 
@@ -46,6 +49,15 @@
   - tests/{card,integration,plugin-ipc}.test.mjs、scripts/live-test.mjs
 - docs(handoff): 更新 v0.2.0 操作指南與驗收交接
   - README.md、MCP_TOOLS.md、V0.2.0.md、HANDOFF.md、CHANGELOG.md、DEV_NOTES.md
+
+### 本次實機驗收後 Commit
+
+- fix(plugin): 修正 Card 量測回讀的 IPC 序列化並驗證契約
+  - src/plugin/{card,main}.ts、tests/card.test.mjs
+- chore(plugin): 排除本機 Figma 開發外掛資料夾
+  - .gitignore
+- docs(handoff): 記錄 v0.2.0 Card 實機驗收結果
+  - README.md、V0.2.0.md、HANDOFF.md、CHANGELOG.md、DEV_NOTES.md
 
 ## 另一台電腦接手
 
@@ -63,6 +75,6 @@ npm run build
 
 ## 變更與阻礙
 
-未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。原電腦曾取得 Figma 核發 ID 並存放於 Git 排除檔案。此 clone 尚未填入 ID。本輪變更已拆分提交至本機 feat/v0.2.0 分支，尚未推送、未合併 main、未標記 v0.2.0。
+未修改全域 MCP 設定、未發布外掛、未使用真實設計資料。原電腦曾取得 Figma 核發 ID 並存放於 Git 排除檔案。目前 clone 已配置本機核發 ID 與開發外掛資料夾（皆排除於 Git）。先前 Card 實作已拆四筆 commit，最新 IPC 修正、外掛排除規則與實機驗收文件已另拆三筆本機 commit。分支未推送、未合併 main、未標記 v0.2.0。此次實機助手及 CLI 已結束，配對碼已撤銷。
 
 詳細驗證方式及 T001–T012 的最終證據見 [開發筆記](DEV_NOTES.md)。T012 的遺失回應是驗收助手刻意捨棄回應的模擬情境，實際副本建立、重送及回讀均在 Figma Desktop 驗證。正式 Codex CLI 與驗收助手均已結束，使用下一次工作階段需重新配對。

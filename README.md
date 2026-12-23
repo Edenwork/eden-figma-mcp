@@ -1,6 +1,6 @@
 # Eden Figma MCP · 開發交接包
 
-2026-12-23　｜　v0.2.0 開發中，Card 待實機驗收
+2026-12-23　｜　v0.2.0 Card 核心實機驗收完成，尚未發布
 
 v0.1.0 已通過 12 項實機驗收與 4 項自動測試。實機包含真實 Codex CLI 的 MCP 工具呼叫、Figma Desktop 操作及回讀；完整證據見 [DEV_NOTES.md](DEV_NOTES.md)。
 
@@ -79,7 +79,7 @@ npm test
 
 ```sh
 npm run build
-npm run plugin:install -- "Eden Figma MP"
+npm run plugin:install -- "Eden Figma MCP"
 ```
 
 於 Figma 關閉並重新開啟 Development 外掛即可載入更新。若選單尚未刷新，可選原本登錄名稱；若 Figma 要求重新登錄，請選該資料夾內更新後的 manifest.json。

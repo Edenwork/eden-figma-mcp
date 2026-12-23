@@ -1,7 +1,7 @@
 import { EdenError, errorInfo, type Operation, type Plan } from "../shared/protocol.js";
 import { type CardInput, type CardPlan } from "../shared/card.js";
 import { buildCard, cardFont, cardSnapshot, cardNodeIds, readCard, cardDifferences } from "./card.js";
-import { planOrganization, organizationUnchanged, loadOrganizationFonts, organizeClone, measureOrganization, type Organization, type OrganizedCopy } from "./organize.js";
+import { planOrganization, organizationUnchanged, loadOrganizationFonts, organizeClone, measureOrganization, hasOpaqueVectors, captureOpaqueVectors, verifyOpaqueVectors, type Organization, type OrganizedCopy } from "./organize.js";
 const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
 const fail = (code: string, message: string): never => { throw new EdenError(code, message); };
 function selected(): FrameNode {
@@ -61,7 +61,7 @@ function checkSpace(plan: { x: number; y: number; width: number; height: number 
 type BaseEntry = { input: string; operation: Operation; expires: number; copy?: FrameNode };
 type VerticalEntry = BaseEntry & { kind: "vertical"; source: FrameNode; original: string };
 type CardEntry = BaseEntry & { kind: "card"; page: PageNode; selection: string; source?: FrameNode; original?: string; sourceIds?: string[]; approving?: boolean; generatedIds?: string[] };
-type OrganizeEntry = BaseEntry & { kind: "organize"; page: PageNode; organization: Organization; approving?: boolean; result?: OrganizedCopy };
+type OrganizeEntry = BaseEntry & { kind: "organize"; page: PageNode; organization: Organization; preparing?: boolean; approving?: boolean; applying?: boolean; result?: OrganizedCopy };
 type RecordEntry = VerticalEntry | CardEntry | OrganizeEntry;
 function selectionIds() { return JSON.stringify(figma.currentPage.selection.map(node => node.id).sort()); }
 function cardSourceUnchanged(entry: CardEntry): boolean {
@@ -98,7 +98,7 @@ export class CanvasSession {
     return { selectionRef:this.ref.id, name:frame.name,width:frame.width,height:frame.height, background:background(frame),childCount:frame.children.length };
   }
   private current(entry: RecordEntry) {
-    if (entry.operation.state !== "pending") return;
+    if (entry.operation.state !== "pending" || (entry.kind === "organize" && entry.applying)) return;
     try {
       if (Date.now() >= entry.expires) throw new EdenError("TIMEOUT", "預覽已逾期");
       if (entry.kind === "card") {
@@ -140,11 +140,11 @@ export class CanvasSession {
     this.entries.set(operationId,entry); this.notify(operation);
     return operation;
   }
-  requestOrganize(selectionRef: string, operationId: string): Operation {
+  async requestOrganize(selectionRef: string, operationId: string): Promise<Operation> {
     const existing = this.entries.get(operationId);
     if (existing) {
       if (existing.kind !== "organize" || existing.input !== selectionRef) return fail("CONFLICT", "此操作 ID 已用於其他輸入。");
-      return this.get(operationId);
+      return this.getVerified(operationId);
     }
     this.checkPending();
     if ([...this.entries.values()].some(entry => entry.operation.state === "pending")) return fail("CONFLICT", "已有待確認操作。");
@@ -154,35 +154,73 @@ export class CanvasSession {
     organizeSpace(organization);
     const operation: Operation = { operationId, state: "pending", organizePlan: organization.plan };
     const entry: OrganizeEntry = { kind: "organize", input: selectionRef, operation, organization,
-      page: figma.currentPage, expires: Date.now() + 120000 };
+      page: figma.currentPage, expires: Date.now() + 120000, preparing: hasOpaqueVectors(organization) };
     this.entries.set(operationId, entry);
-    this.notify(operation);
-    return operation;
+    try {
+      if (entry.preparing) await captureOpaqueVectors(organization);
+      if (this.entries.get(operationId) !== entry) return { operationId, state: "unknown" };
+      entry.preparing = false;
+      this.current(entry);
+      if (entry.operation.state === "pending") this.notify(entry.operation);
+      return entry.operation;
+    } catch (error) {
+      if (this.entries.get(operationId) === entry) {
+        entry.preparing = false;
+        entry.operation = { ...entry.operation, state: "failed", error: errorInfo(error) };
+        this.notify(entry.operation);
+        return entry.operation;
+      }
+      return { operationId, state: "unknown" };
+    }
+  }
+  async getVerified(operationId: string): Promise<Operation> {
+    const entry = this.entries.get(operationId);
+    const operation = this.get(operationId);
+    if (entry?.kind !== "organize" || operation.state !== "applied" || !entry.result || !hasOpaqueVectors(entry.organization)) return operation;
+    try {
+      const [source, copy] = await Promise.all([verifyOpaqueVectors(entry.organization), verifyOpaqueVectors(entry.organization, entry.result)]);
+      if (this.entries.get(operationId) !== entry) return { operationId, state: "unknown" };
+      const latest = this.get(operationId);
+      return { ...latest, sourceUnchanged: latest.sourceUnchanged && source, differences: [
+        ...(latest.differences ?? []), ...(!source ? ["原稿向量視覺已變更"] : []), ...(!copy ? ["副本向量視覺已變更"] : [])
+      ] };
+    } catch (error) {
+      return { ...operation, state: "unknown", error: errorInfo(error) };
+    }
   }
   private async approveOrganize(entry: OrganizeEntry) {
-    if (entry.approving) return;
+    if (entry.approving || entry.preparing) return;
     entry.approving = true;
     const { operationId } = entry.operation;
     try {
       await loadOrganizationFonts(entry.organization);
+      if (hasOpaqueVectors(entry.organization) && !await verifyOpaqueVectors(entry.organization))
+        throw new EdenError("STALE_SELECTION", "來源向量視覺已變更");
       if (this.entries.get(operationId) !== entry) return;
       this.current(entry);
       if (entry.operation.state !== "pending") return;
-      entry.operation.state = "failed";
+      entry.applying = true;
       const source = entry.organization.source.node;
       if (source.type !== "FRAME") throw new EdenError("VERIFY_FAILED", "來源類型變更");
       entry.copy = source.clone();
       entry.result = organizeClone(entry.copy, entry.organization);
       organizeSpace(entry.organization, entry.copy);
+      if (hasOpaqueVectors(entry.organization)) {
+        const [sourceMatches, copyMatches] = await Promise.all([verifyOpaqueVectors(entry.organization), verifyOpaqueVectors(entry.organization, entry.result)]);
+        if (this.entries.get(operationId) !== entry) return;
+        if (!sourceMatches || !copyMatches) throw new EdenError("VERIFY_FAILED", "向量視覺與原稿快照不符");
+      }
       const { differences } = measureOrganization(entry.organization, entry.result);
       if (differences.length) {
         entry.operation.differences = differences;
         throw new EdenError("VERIFY_FAILED", "整理副本實際結果與預覽不符");
       }
+      entry.applying = false;
       entry.operation.state = "applied";
     } catch (error) {
       if (this.entries.get(operationId) !== entry) return;
-      this.current(entry);
+      if (!entry.applying) this.current(entry);
+      entry.applying = false;
       if (!["pending", "failed"].includes(entry.operation.state)) return;
       entry.operation = { ...entry.operation, state: "failed", error: errorInfo(error) };
       try { if (entry.copy && !entry.copy.removed) entry.copy.remove(); }
@@ -258,7 +296,7 @@ export class CanvasSession {
     const entry = this.entries.get(operationId);
     if (!entry) return;
     this.current(entry);
-    if (entry.operation.state !== "pending") return;
+    if (entry.operation.state !== "pending" || (entry.kind === "organize" && (entry.preparing || entry.applying))) return;
     if (!approve) {
       entry.operation = { ...entry.operation,state:"cancelled" }; this.notify(entry.operation); return;
     }

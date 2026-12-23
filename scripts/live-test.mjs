@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 
-const client = new Client({ name: "eden-live-test", version: "0.2.0" });
+const client = new Client({ name: "eden-live-test", version: "0.3.0" });
 const transport = new StdioClientTransport({ command: process.execPath, args: ["dist/server/index.js"] });
 await client.connect(transport);
 const tools = await client.listTools();
@@ -14,6 +14,7 @@ const cli = createInterface({ input: process.stdin, output: process.stdout });
 let selectionRef;
 let operationId;
 let operationSelectionRef;
+let selectionTool = "request_vertical_copy";
 let lastCardRequest;
 let appliedCardId;
 async function call(name, args = {}, discard = false) {
@@ -44,7 +45,7 @@ async function auth() {
   await rejectedSocket({ version: 1, requestId: randomUUID(), type: "get_selection", payload: {} });
   await rejectedSocket({
     version: 1, requestId: randomUUID(), type: "pair",
-    payload: { code: "00000000", pluginVersion: "0.2.0" }
+    payload: { code: "00000000", pluginVersion: "0.3.0" }
   });
   const result = await client.callTool({
     name: "request_vertical_copy",
@@ -55,17 +56,18 @@ async function auth() {
 }
 try {
   await call("get_status");
-  console.log("可用指令：status / selection / preview / preview-lost / card x y / revision x y / repeat / operation / auth / quit");
+  console.log("可用指令：status / selection / preview / preview-lost / organize / card x y / revision x y / repeat / operation / auth / quit");
   while (true) {
     const [command, ...args] = (await cli.question("eden> ")).trim().split(/\s+/);
     if (command === "quit") break;
     if (command === "status") await call("get_status");
     else if (command === "selection") selectionRef = (await call("get_selection"))?.selectionRef;
-    else if ((command === "preview" || command === "preview-lost") && selectionRef) {
+    else if ((command === "preview" || command === "preview-lost" || command === "organize") && selectionRef) {
       operationId = randomUUID();
       operationSelectionRef = selectionRef;
       lastCardRequest = undefined;
-      await call("request_vertical_copy", { selectionRef, operationId }, command === "preview-lost");
+      selectionTool = command === "organize" ? "request_organize_copy" : "request_vertical_copy";
+      await call(selectionTool, { selectionRef, operationId }, command === "preview-lost");
     } else if (command === "card" || command === "revision") {
       const [x, y] = args.map(Number);
       if (args.length !== 2 || !Number.isFinite(x) || !Number.isFinite(y)) {
@@ -94,7 +96,7 @@ try {
     } else if (command === "repeat" && lastCardRequest) {
       await call("request_card", lastCardRequest);
     } else if (command === "repeat" && operationId && operationSelectionRef) {
-      await call("request_vertical_copy", { selectionRef: operationSelectionRef, operationId });
+      await call(selectionTool, { selectionRef: operationSelectionRef, operationId });
     } else if (command === "auth") await auth();
     else if (command === "operation" && operationId) {
       const result = await call("get_operation", { operationId });

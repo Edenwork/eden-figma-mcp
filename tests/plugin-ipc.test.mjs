@@ -37,4 +37,9 @@ test("建置後的 Figma main 在停用動態程式碼的環境可完成握手�
   assert.equal(figma.currentPage.children.length, 0);
   figma.ui.onmessage({ type: "decision", operationId: "card", approve: false });
   assert.equal(messages.at(-1).operation.state, "cancelled");
+  figma.ui.onmessage({
+    type:"request",
+    message:{version:1,requestId:"organize",type:"request_organize_copy",payload:{selectionRef:"missing",operationId:"organize"}}
+  });
+  assert.equal(messages.at(-1).message.payload.error.code,"STALE_SELECTION");
 });
